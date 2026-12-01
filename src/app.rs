@@ -313,8 +313,9 @@ impl LauncherApp {
                 }
                 // always there; it works when something has a new version
                 let ups = self.app_updates(st);
+                let any = !ups.is_empty() || launcher_newer(st);
                 ui.add_space(8.0);
-                let tip = if ups.is_empty() {
+                let tip = if !any {
                     tr("Everything is up to date", "Vše je aktuální")
                 } else {
                     tr(
@@ -324,7 +325,7 @@ impl LauncherApp {
                 };
                 let all = Btn::new(tr("Update all", "Aktualizovat vše"))
                     .accent()
-                    .enabled(!ups.is_empty() && st.busy.is_empty())
+                    .enabled(any && st.busy.is_empty())
                     .tip(tip);
                 if all.show(ui, &p).clicked() {
                     acts.push(Action::UpdateAll);
@@ -1237,6 +1238,8 @@ impl LauncherApp {
                         .into_iter()
                         .map(|id| (id, !matches!(self.installed.get(id), Some(Some(_)))))
                         .collect();
+                    // the launcher too – last, as it ends and starts again after its own update
+                    let me = launcher_newer(&st);
                     drop(st);
                     self.c.spawn(move |c| {
                         for (id, portable) in ids {
@@ -1245,6 +1248,9 @@ impl LauncherApp {
                             } else {
                                 c.install(id, false);
                             }
+                        }
+                        if me {
+                            c.update_self(true);
                         }
                     });
                 }
@@ -1655,4 +1661,11 @@ fn shell_open(target: &str) {
             SW_SHOWNORMAL,
         )
     };
+}
+
+/// GitHub has a newer HeMi Launcher than this one ("Update all" updates it too, after the apps).
+fn launcher_newer(st: &State) -> bool {
+    st.releases
+        .get(LAUNCHER.id)
+        .is_some_and(|r| catalog::newer(&r.version, env!("CARGO_PKG_VERSION")))
 }

@@ -331,8 +331,12 @@ impl Ctx {
             Ok(text) => {
                 if !quiet {
                     self.message(text, true);
-                } else if self.settings.lock().unwrap().notify {
-                    crate::notify::toast(&text, "");
+                } else {
+                    // always told what it did by itself (the user's wish, 2026-12)
+                    crate::notify::toast(
+                        tr("Updated in the background", "Aktualizováno na pozadí"),
+                        &text,
+                    );
                 }
             }
             Err(e) if e == jobs::CANCELLED => {}
@@ -425,6 +429,10 @@ impl Ctx {
             env!("CARGO_PKG_VERSION"),
             release.version
         ));
+        if !show {
+            // the new launcher tells it (it updated itself in the background)
+            crate::notify::mark_self_update();
+        }
         let r = jobs::update_self(&release, show, |f| {
             self.state.lock().unwrap().busy.insert(
                 LAUNCHER.id,
@@ -453,6 +461,7 @@ impl Ctx {
                 std::process::exit(0);
             }
             Err(e) => {
+                crate::notify::self_updated();
                 st.errors.insert(LAUNCHER.id, e.clone());
                 st.messages.push((format!("HeMi Launcher: {e}"), false));
             }

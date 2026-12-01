@@ -215,7 +215,7 @@ pub fn apply(colour: &str, size: u32) -> Result<(), String> {
 /// Where the interface of VLC before HeMi Dark is kept: %AppData%\HeMi\HeMiLauncher\vlc-intf.txt (empty: VLC had none
 /// written, its default).
 fn intf_file() -> PathBuf {
-    crate::settings::data_dir().join("vlc-intf.txt")
+    crate::settings::config_dir().join("vlc-intf.txt")
 }
 
 /// VLC back to the interface it had before (the skin stays chosen, unused) and the skins removed.

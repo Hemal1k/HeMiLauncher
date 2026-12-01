@@ -1,5 +1,5 @@
 //! A notification of Windows under the name and icon of HeMi Launcher (its own app id), and the state the other HeMi apps
-//! read: %AppData%\HeMi\HeMiLauncher\updates.txt – one line "<id> <new version>" per app with an update (HeMiDock shows
+//! read: %AppData%\HeMi\HeMiLauncher\Config\updates.txt – one line "<id> <new version>" per app with an update (HeMiDock shows
 //! them as a status icon that opens the launcher).
 
 use std::path::PathBuf;
@@ -9,7 +9,7 @@ const APP_ID: &str = "HeMi.HeMiLauncher";
 pub const SHOW: &str = "--show";
 
 fn local_dir() -> PathBuf {
-    crate::settings::data_dir()
+    crate::settings::config_dir()
 }
 
 pub fn toast(title: &str, text: &str) -> bool {
@@ -69,4 +69,33 @@ pub fn write_updates(updates: &[(&str, String)]) {
         .map(|(id, v)| format!("{id} {v}\n"))
         .collect();
     let _ = std::fs::write(local_dir().join("updates.txt"), text);
+}
+
+fn self_update_mark() -> PathBuf {
+    local_dir().join("self-update.txt")
+}
+
+/// Before the launcher updates itself in the background: the version it leaves.
+pub fn mark_self_update() {
+    let _ = std::fs::write(self_update_mark(), env!("CARGO_PKG_VERSION"));
+}
+
+/// At the start (or when the update failed): the mark gone; a newer version than the marked one tells it updated
+/// itself in the background.
+pub fn self_updated() {
+    let mark = self_update_mark();
+    let Ok(old) = std::fs::read_to_string(&mark) else {
+        return;
+    };
+    let _ = std::fs::remove_file(&mark);
+    if old.trim() != env!("CARGO_PKG_VERSION") {
+        toast(
+            crate::i18n::tr("Updated in the background", "Aktualizováno na pozadí"),
+            &format!(
+                "HeMi Launcher {} {}",
+                crate::i18n::tr("updated to", "aktualizován na"),
+                env!("CARGO_PKG_VERSION")
+            ),
+        );
+    }
 }

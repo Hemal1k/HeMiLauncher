@@ -59,8 +59,30 @@ pub fn data_dir() -> PathBuf {
         .join("HeMiLauncher")
 }
 
+/// %AppData%\HeMi\HeMiLauncher\Config – the settings, the cache of GitHub, the downloads and updates.txt, apart from the
+/// app and its logs (the user's wish, 2026-12). What older versions kept in the data folder itself is moved there once.
+pub fn config_dir() -> PathBuf {
+    let base = data_dir();
+    let config = base.join("Config");
+    if !config.is_dir() {
+        let _ = std::fs::create_dir_all(&config);
+        for name in [
+            "settings.ini",
+            "appearance.ini",
+            "updates.txt",
+            "vlc-intf.txt",
+            "HeMiLauncher.png",
+            "cache",
+            "downloads",
+        ] {
+            let _ = std::fs::rename(base.join(name), config.join(name));
+        }
+    }
+    config
+}
+
 fn file() -> PathBuf {
-    data_dir().join("settings.ini")
+    config_dir().join("settings.ini")
 }
 
 impl Settings {
@@ -168,7 +190,7 @@ impl Settings {
                 crate::i18n::tr("The settings could not be saved", "Nastavení nešlo uložit")
             )
         };
-        std::fs::create_dir_all(data_dir()).map_err(failed)?;
+        std::fs::create_dir_all(config_dir()).map_err(failed)?;
         std::fs::write(file(), text).map_err(failed)
     }
 }

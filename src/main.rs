@@ -54,6 +54,7 @@ fn main() -> eframe::Result {
         return Ok(());
     }
     jobs::clean_old();
+    notify::self_updated();
     settings::register();
     // the installer: "Start with Windows" chosen
     if args.iter().any(|a| a == "--autostart") {

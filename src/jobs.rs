@@ -58,7 +58,7 @@ pub fn find(id: &str) -> Option<&'static AppInfo> {
 /// The downloads before they run: the launcher's own folder, not %TEMP% (programs run from %TEMP% look like droppers to
 /// Defender – Behavior:Win32/Execution.A!ml, 2026-11-23).
 fn temp() -> PathBuf {
-    crate::settings::data_dir().join("downloads")
+    crate::settings::config_dir().join("downloads")
 }
 
 /// A zip unpacked into `into` (inside the launcher – no tar.exe in the background).

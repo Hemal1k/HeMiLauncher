@@ -523,6 +523,7 @@ pub fn start(c: Ctx, now: Receiver<()>) {
         // the network after the start of Windows needs a moment
         let started = Instant::now();
         let mut last: Option<Instant> = None;
+        let mut postponed = false;
         loop {
             // how often: from the settings each time, so that a new choice counts at once (awake at least every minute)
             let every = Duration::from_secs(
@@ -539,6 +540,17 @@ pub fn start(c: Ctx, now: Receiver<()>) {
                 }
                 Err(RecvTimeoutError::Timeout) => {
                     if Instant::now() >= due {
+                        // a game or another app in full screen: the check and its updates wait (asked again each minute)
+                        if crate::eco::full_screen() {
+                            if !postponed {
+                                crate::log::write(
+                                    "Automatic check postponed: an app is in full screen",
+                                );
+                                postponed = true;
+                            }
+                            continue;
+                        }
+                        postponed = false;
                         if c.settings.lock().unwrap().auto_check {
                             c.check(false);
                         }

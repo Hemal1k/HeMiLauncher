@@ -691,11 +691,20 @@ pub fn update_self(release: &Release, show: bool, progress: impl FnMut(f32)) -> 
                 )
                 .into());
             }
+            // copied next to this exe first (idea from WinRust's swap.rs): then only renames follow, so a power cut
+            // never leaves a half-written HeMiLauncher.exe
+            let staged = exe.with_extension("exe.new");
             let old = exe.with_extension("exe.old");
+            let _ = std::fs::remove_file(&staged);
+            std::fs::copy(&new, &staged).map_err(|e| e.to_string())?;
             let _ = std::fs::remove_file(&old);
-            std::fs::rename(&exe, &old).map_err(|e| e.to_string())?;
-            if let Err(e) = std::fs::copy(&new, &exe) {
+            if let Err(e) = std::fs::rename(&exe, &old) {
+                let _ = std::fs::remove_file(&staged);
+                return Err(e.to_string());
+            }
+            if let Err(e) = std::fs::rename(&staged, &exe) {
                 let _ = std::fs::rename(&old, &exe);
+                let _ = std::fs::remove_file(&staged);
                 return Err(e.to_string());
             }
             Command::new(&exe)
@@ -711,6 +720,7 @@ pub fn update_self(release: &Release, show: bool, progress: impl FnMut(f32)) -> 
 pub fn clean_old() {
     if let Ok(exe) = std::env::current_exe() {
         let _ = std::fs::remove_file(exe.with_extension("exe.old"));
+        let _ = std::fs::remove_file(exe.with_extension("exe.new"));
     }
     // up to 2026-12 the cache, the downloads and updates.txt were in %LocalAppData%\HeMi\HeMiLauncher – all in the one
     // folder of the launcher (%AppData%) now; the old one only held things made again

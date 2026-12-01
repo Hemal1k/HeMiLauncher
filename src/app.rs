@@ -104,8 +104,9 @@ pub struct LauncherApp {
 
 impl LauncherApp {
     pub fn new(cc: &eframe::CreationContext<'_>, hidden: bool) -> Self {
-        let look = crate::look::Look::load();
-        crate::i18n::set(look.language);
+        let mut look = crate::look::Look::load();
+        look.language = crate::i18n::start_shared(look.language);
+        crate::i18n::watch_shared(&cc.egui_ctx);
         // the browsers' data folders (for "HeMiTube already in a browser") found while the window opens
         std::thread::spawn(crate::browsers::warm);
         let source = theme::read_source(look.theme);
@@ -126,6 +127,7 @@ impl LauncherApp {
         tray::start(hwnd, cc.egui_ctx.clone(), events_tx, &watch::tip(0));
         let (now, now_rx) = channel();
         watch::start(c.clone(), now_rx);
+        crate::eco::follow_window();
         let mut icons = HashMap::new();
         for a in APPS.iter().chain(std::iter::once(&LAUNCHER)) {
             let img = egui::ColorImage::from_rgba_unmultiplied([64, 64], a.icon);
@@ -1216,6 +1218,7 @@ impl LauncherApp {
             match a {
                 Action::SetLook(l) => {
                     crate::i18n::set(l.language);
+                    crate::i18n::write_shared(l.language);
                     if let Err(e) = l.save() {
                         self.toast(e, Tone::Critical);
                     }
@@ -1441,6 +1444,11 @@ impl LauncherApp {
 
 impl eframe::App for LauncherApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        // another HeMi app switched the shared language: this app's setting follows it
+        if self.look.language != crate::i18n::choice() {
+            self.look.language = crate::i18n::choice();
+            let _ = self.look.save();
+        }
         // the display scaling, for the size of the VLC skin
         crate::vlc::SYSTEM_SCALE.store(
             (ui.ctx().pixels_per_point() * 100.0).round() as u32,

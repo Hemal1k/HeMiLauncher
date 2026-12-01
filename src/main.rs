@@ -4,6 +4,7 @@
 mod app;
 mod browsers;
 mod catalog;
+mod eco;
 mod github;
 mod i18n;
 mod jobs;

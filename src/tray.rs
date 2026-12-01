@@ -47,6 +47,11 @@ fn send(e: Event) {
     }
 }
 
+/// The window of the app (null before it exists).
+pub fn main_window() -> HWND {
+    MAIN.load(Ordering::Relaxed) as HWND
+}
+
 /// The window of the app back on the screen, in front.
 pub fn show_main() {
     let h = MAIN.load(Ordering::Relaxed) as HWND;

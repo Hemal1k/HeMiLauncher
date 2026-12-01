@@ -20,7 +20,10 @@ pub struct Release {
 impl Release {
     /// The download link of a file of the release.
     pub fn asset(&self, name: &str) -> Option<&str> {
-        self.assets.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, u)| u.as_str())
+        self.assets
+            .iter()
+            .find(|(n, _)| n.eq_ignore_ascii_case(name))
+            .map(|(_, u)| u.as_str())
     }
 }
 
@@ -29,7 +32,9 @@ impl Release {
 const TRUSTED: &str = "https://github.com/Hemal1k/";
 
 fn config() -> ureq::config::ConfigBuilder<ureq::typestate::AgentScope> {
-    let tls = ureq::tls::TlsConfig::builder().provider(ureq::tls::TlsProvider::NativeTls).build();
+    let tls = ureq::tls::TlsConfig::builder()
+        .provider(ureq::tls::TlsProvider::NativeTls)
+        .build();
     ureq::Agent::config_builder()
         .tls_config(tls)
         // no redirect to plain http
@@ -41,7 +46,12 @@ fn config() -> ureq::config::ConfigBuilder<ureq::typestate::AgentScope> {
 /// The questions to the API and SHA256SUMS.txt: small answers, 30 seconds in all.
 fn agent() -> &'static ureq::Agent {
     static AGENT: OnceLock<ureq::Agent> = OnceLock::new();
-    AGENT.get_or_init(|| config().timeout_global(Some(std::time::Duration::from_secs(30))).build().into())
+    AGENT.get_or_init(|| {
+        config()
+            .timeout_global(Some(std::time::Duration::from_secs(30)))
+            .build()
+            .into()
+    })
 }
 
 /// The downloads: no limit for the whole (a big installer on a slow line takes long), only for each wait for data.
@@ -56,10 +66,12 @@ fn download_agent() -> &'static ureq::Agent {
     })
 }
 
-/// The last answer of GitHub for a project: %LocalAppData%\HeMi\HeMiLauncher\cache\<project>.json, its ETag on the
+/// The last answer of GitHub for a project: %AppData%\HeMi\HeMiLauncher\cache\<project>.json, its ETag on the
 /// first line. GitHub allows 60 questions an hour without an account (a 304 "unchanged" answer counts too).
 fn cache_file(project: &str) -> std::path::PathBuf {
-    std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from).unwrap_or_default().join("HeMi").join("HeMiLauncher").join("cache").join(format!("{project}.json"))
+    crate::settings::data_dir()
+        .join("cache")
+        .join(format!("{project}.json"))
 }
 
 /// The latest release of a project (not pre-releases). GitHub counts every question without an account – also "has it
@@ -68,15 +80,25 @@ fn cache_file(project: &str) -> std::path::PathBuf {
 pub fn latest(project: &str, by_user: bool) -> Result<Release, String> {
     let tr = crate::i18n::tr;
     let url = format!("https://api.github.com/repos/{OWNER}/{project}/releases/latest");
-    let cached = std::fs::read_to_string(cache_file(project)).ok().and_then(|t| t.split_once('\n').map(|(e, b)| (e.to_string(), b.to_string())));
-    let age = std::fs::metadata(cache_file(project)).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
+    let cached = std::fs::read_to_string(cache_file(project))
+        .ok()
+        .and_then(|t| {
+            t.split_once('\n')
+                .map(|(e, b)| (e.to_string(), b.to_string()))
+        });
+    let age = std::fs::metadata(cache_file(project))
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.elapsed().ok());
     let fresh = std::time::Duration::from_secs(if by_user { 60 } else { 30 * 60 });
     if let (Some((_, body)), Some(age)) = (&cached, age)
         && age < fresh
     {
         return parse(body);
     }
-    let mut req = agent().get(&url).header("Accept", "application/vnd.github+json");
+    let mut req = agent()
+        .get(&url)
+        .header("Accept", "application/vnd.github+json");
     if let Some((etag, _)) = &cached {
         req = req.header("If-None-Match", etag.as_str());
     }
@@ -91,8 +113,16 @@ pub fn latest(project: &str, by_user: bool) -> Result<Release, String> {
             cached.map(|(_, b)| b).ok_or("304")?
         }
         Ok(mut resp) => {
-            let etag = resp.headers().get("etag").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
-            let body = resp.body_mut().read_to_string().map_err(|e| e.to_string())?;
+            let etag = resp
+                .headers()
+                .get("etag")
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or("")
+                .to_string();
+            let body = resp
+                .body_mut()
+                .read_to_string()
+                .map_err(|e| e.to_string())?;
             if !etag.is_empty() {
                 // the cache: a failed write only costs another question later
                 let f = cache_file(project);
@@ -104,9 +134,17 @@ pub fn latest(project: &str, by_user: bool) -> Result<Release, String> {
         // the limit of GitHub reached: the last known release is still good enough
         Err(ureq::Error::StatusCode(403 | 429)) => match cached {
             Some((_, b)) => b,
-            None => return Err(tr("GitHub limit reached – try again in an hour", "Byl dosažen limit GitHubu – zkus to znovu za hodinu").into()),
+            None => {
+                return Err(tr(
+                    "GitHub limit reached – try again in an hour",
+                    "Byl dosažen limit GitHubu – zkus to znovu za hodinu",
+                )
+                .into());
+            }
         },
-        Err(ureq::Error::StatusCode(404)) => return Err(tr("No release yet", "Zatím žádné vydání").into()),
+        Err(ureq::Error::StatusCode(404)) => {
+            return Err(tr("No release yet", "Zatím žádné vydání").into());
+        }
         Err(e) => match cached {
             Some((_, b)) if matches!(e, ureq::Error::StatusCode(_)) => b,
             _ => return Err(tr("GitHub could not be reached", "GitHub není dostupný").into()),
@@ -123,7 +161,16 @@ fn parse(text: &str) -> Result<Release, String> {
     let trusted = |u: &str| u.starts_with(TRUSTED).then(|| u.to_string());
     let assets = j["assets"]
         .as_array()
-        .map(|a| a.iter().filter_map(|x| Some((x["name"].as_str()?.to_string(), trusted(x["browser_download_url"].as_str()?)?))).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| {
+                    Some((
+                        x["name"].as_str()?.to_string(),
+                        trusted(x["browser_download_url"].as_str()?)?,
+                    ))
+                })
+                .collect()
+        })
         .unwrap_or_default();
     Ok(Release {
         version: s("tag_name").trim_start_matches(['v', 'V']).to_string(),
@@ -143,19 +190,39 @@ fn hex(bytes: &[u8]) -> String {
 fn sum_in(sums: &str, name: &str) -> Option<String> {
     sums.lines().find_map(|l| {
         let (hash, file) = l.trim().split_once(char::is_whitespace)?;
-        file.trim().trim_start_matches('*').eq_ignore_ascii_case(name).then(|| hash.trim().to_lowercase())
+        file.trim()
+            .trim_start_matches('*')
+            .eq_ignore_ascii_case(name)
+            .then(|| hash.trim().to_lowercase())
     })
 }
 
 /// The checksum SHA256SUMS.txt of the release gives for a file of it (read before the download).
 pub fn checksum(release: &Release, name: &str) -> Result<String, String> {
     let tr = crate::i18n::tr;
-    let url = release.asset("SHA256SUMS.txt").ok_or_else(|| tr("The release has no SHA256SUMS.txt – not installed.", "Vydání nemá SHA256SUMS.txt – neinstaluji.").to_string())?;
-    sum_in(&text(url)?, name).ok_or_else(|| format!("{name}: {}", tr("not in SHA256SUMS.txt", "chybí v SHA256SUMS.txt")))
+    let url = release.asset("SHA256SUMS.txt").ok_or_else(|| {
+        tr(
+            "The release has no SHA256SUMS.txt – not installed.",
+            "Vydání nemá SHA256SUMS.txt – neinstaluji.",
+        )
+        .to_string()
+    })?;
+    sum_in(&text(url)?, name).ok_or_else(|| {
+        format!(
+            "{name}: {}",
+            tr("not in SHA256SUMS.txt", "chybí v SHA256SUMS.txt")
+        )
+    })
 }
 
 fn mismatch(name: &str) -> String {
-    format!("{name}: {}", crate::i18n::tr("the checksum does not match (damaged or changed download)", "kontrolní součet nesedí (poškozené nebo změněné stažení)"))
+    format!(
+        "{name}: {}",
+        crate::i18n::tr(
+            "the checksum does not match (damaged or changed download)",
+            "kontrolní součet nesedí (poškozené nebo změněné stažení)"
+        )
+    )
 }
 
 /// Downloads `url` into `to` and checks it against `want` (SHA-256): the checksum is counted while downloading into a
@@ -163,10 +230,25 @@ fn mismatch(name: &str) -> String {
 /// file is then opened so that nobody can change or delete it, and checked once more: the open file returned keeps it
 /// so until it is dropped – after the installer has started, the zip is unpacked or the exe copied. `progress` gets the
 /// share done (0–1, or -1 when the size is not known).
-pub fn download(url: &str, to: &Path, name: &str, want: &str, mut progress: impl FnMut(f32)) -> Result<std::fs::File, String> {
+pub fn download(
+    url: &str,
+    to: &Path,
+    name: &str,
+    want: &str,
+    mut progress: impl FnMut(f32),
+) -> Result<std::fs::File, String> {
     use sha2::{Digest, Sha256};
-    let response = download_agent().get(url).call().map_err(|e| format!("{} ({e})", crate::i18n::tr("The download failed", "Stažení se nepovedlo")))?;
-    let total = response.headers().get("content-length").and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<u64>().ok());
+    let response = download_agent().get(url).call().map_err(|e| {
+        format!(
+            "{} ({e})",
+            crate::i18n::tr("The download failed", "Stažení se nepovedlo")
+        )
+    })?;
+    let total = response
+        .headers()
+        .get("content-length")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse::<u64>().ok());
     let mut body = response.into_body();
     let mut reader = body.as_reader();
     if let Some(dir) = to.parent() {
@@ -179,7 +261,12 @@ pub fn download(url: &str, to: &Path, name: &str, want: &str, mut progress: impl
     let mut done = 0u64;
     let copied = (|| -> Result<(), String> {
         loop {
-            let n = reader.read(&mut buf).map_err(|e| format!("{} ({e})", crate::i18n::tr("The download failed", "Stažení se nepovedlo")))?;
+            let n = reader.read(&mut buf).map_err(|e| {
+                format!(
+                    "{} ({e})",
+                    crate::i18n::tr("The download failed", "Stažení se nepovedlo")
+                )
+            })?;
             if n == 0 {
                 return Ok(());
             }
@@ -191,7 +278,13 @@ pub fn download(url: &str, to: &Path, name: &str, want: &str, mut progress: impl
     })();
     drop(file);
     // a broken or wrong download goes, the file it was meant to replace stays
-    let checked = copied.and_then(|()| if hex(&h.finalize()) == want { Ok(()) } else { Err(mismatch(name)) });
+    let checked = copied.and_then(|()| {
+        if hex(&h.finalize()) == want {
+            Ok(())
+        } else {
+            Err(mismatch(name))
+        }
+    });
     if let Err(e) = checked {
         // cleaning up: the temporary file only
         let _ = std::fs::remove_file(&tmp);
@@ -215,13 +308,30 @@ pub fn download(url: &str, to: &Path, name: &str, want: &str, mut progress: impl
 fn lock(path: &Path) -> std::io::Result<std::fs::File> {
     use std::os::windows::fs::OpenOptionsExt;
     const FILE_SHARE_READ: u32 = 0x1;
-    std::fs::OpenOptions::new().read(true).share_mode(FILE_SHARE_READ).open(path)
+    std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ)
+        .open(path)
 }
 
 /// A small text file of a release (SHA256SUMS.txt).
 pub fn text(url: &str) -> Result<String, String> {
-    let failed = |e: ureq::Error| format!("{} ({e})", crate::i18n::tr("SHA256SUMS.txt could not be downloaded", "SHA256SUMS.txt nešlo stáhnout"));
-    agent().get(url).call().map_err(failed)?.body_mut().read_to_string().map_err(failed)
+    let failed = |e: ureq::Error| {
+        format!(
+            "{} ({e})",
+            crate::i18n::tr(
+                "SHA256SUMS.txt could not be downloaded",
+                "SHA256SUMS.txt nešlo stáhnout"
+            )
+        )
+    };
+    agent()
+        .get(url)
+        .call()
+        .map_err(failed)?
+        .body_mut()
+        .read_to_string()
+        .map_err(failed)
 }
 
 #[cfg(test)]
@@ -231,8 +341,14 @@ mod tests {
     #[test]
     fn finds_sums_in_any_form() {
         let sums = "ABCDEF  HeMiDock-Setup.exe\nfedcba *HeMiPad-Portable.exe\n\n0123 other.zip\n";
-        assert_eq!(sum_in(sums, "hemidock-setup.exe").as_deref(), Some("abcdef"));
-        assert_eq!(sum_in(sums, "HeMiPad-Portable.exe").as_deref(), Some("fedcba"));
+        assert_eq!(
+            sum_in(sums, "hemidock-setup.exe").as_deref(),
+            Some("abcdef")
+        );
+        assert_eq!(
+            sum_in(sums, "HeMiPad-Portable.exe").as_deref(),
+            Some("fedcba")
+        );
         assert_eq!(sum_in(sums, "missing.exe"), None);
         assert_eq!(hex(&[0x00, 0xab, 0x10]), "00ab10");
     }

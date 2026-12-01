@@ -16,20 +16,70 @@ pub struct Browser {
 /// The browsers found: App Paths of Windows (for all users first – only administrators write there –, then for the
 /// user), else their usual folders.
 pub fn found() -> Vec<Browser> {
-    let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_default();
-    let pf = std::env::var_os("ProgramFiles").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\Program Files"));
-    let pf86 = std::env::var_os("ProgramFiles(x86)").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\Program Files (x86)"));
+    let local = std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_default();
+    let pf = std::env::var_os("ProgramFiles")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(r"C:\Program Files"));
+    let pf86 = std::env::var_os("ProgramFiles(x86)")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(r"C:\Program Files (x86)"));
     let known: [(&str, &str, &str, Vec<PathBuf>); 5] = [
-        ("Google Chrome", "chrome", "chrome.exe", vec![pf.join(r"Google\Chrome\Application\chrome.exe"), local.join(r"Google\Chrome\Application\chrome.exe")]),
-        ("Microsoft Edge", "edge", "msedge.exe", vec![pf86.join(r"Microsoft\Edge\Application\msedge.exe"), pf.join(r"Microsoft\Edge\Application\msedge.exe")]),
-        ("Brave", "brave", "brave.exe", vec![local.join(r"BraveSoftware\Brave-Browser\Application\brave.exe"), pf.join(r"BraveSoftware\Brave-Browser\Application\brave.exe")]),
-        ("Vivaldi", "vivaldi", "vivaldi.exe", vec![local.join(r"Vivaldi\Application\vivaldi.exe"), pf.join(r"Vivaldi\Application\vivaldi.exe")]),
-        ("Opera", "opera", "opera.exe", vec![local.join(r"Programs\Opera\opera.exe"), pf.join(r"Opera\opera.exe")]),
+        (
+            "Google Chrome",
+            "chrome",
+            "chrome.exe",
+            vec![
+                pf.join(r"Google\Chrome\Application\chrome.exe"),
+                local.join(r"Google\Chrome\Application\chrome.exe"),
+            ],
+        ),
+        (
+            "Microsoft Edge",
+            "edge",
+            "msedge.exe",
+            vec![
+                pf86.join(r"Microsoft\Edge\Application\msedge.exe"),
+                pf.join(r"Microsoft\Edge\Application\msedge.exe"),
+            ],
+        ),
+        (
+            "Brave",
+            "brave",
+            "brave.exe",
+            vec![
+                local.join(r"BraveSoftware\Brave-Browser\Application\brave.exe"),
+                pf.join(r"BraveSoftware\Brave-Browser\Application\brave.exe"),
+            ],
+        ),
+        (
+            "Vivaldi",
+            "vivaldi",
+            "vivaldi.exe",
+            vec![
+                local.join(r"Vivaldi\Application\vivaldi.exe"),
+                pf.join(r"Vivaldi\Application\vivaldi.exe"),
+            ],
+        ),
+        (
+            "Opera",
+            "opera",
+            "opera.exe",
+            vec![
+                local.join(r"Programs\Opera\opera.exe"),
+                pf.join(r"Opera\opera.exe"),
+            ],
+        ),
     ];
     let mut out = Vec::new();
     for (name, scheme, exe, paths) in known {
         let key = format!(r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{exe}");
-        let registered = [true, false].into_iter().filter_map(|m| crate::reg::read(m, &key, "")).map(|p| PathBuf::from(p.trim_matches('"'))).find(|p| p.exists());
+        let registered = [true, false]
+            .into_iter()
+            .filter_map(|m| crate::reg::read(m, &key, ""))
+            .map(|p| PathBuf::from(p.trim_matches('"')))
+            .find(|p| p.exists());
         if let Some(exe) = registered.or_else(|| paths.into_iter().find(|p| p.exists())) {
             out.push(Browser { name, exe, scheme });
         }
@@ -52,10 +102,15 @@ fn data_dirs() -> &'static [PathBuf] {
             if depth == 0 {
                 return;
             }
-            let Ok(rd) = std::fs::read_dir(dir) else { return };
+            let Ok(rd) = std::fs::read_dir(dir) else {
+                return;
+            };
             for e in rd.flatten() {
                 // real folders only (no junctions like "Application Data")
-                if e.file_type().map(|t| t.is_dir() && !t.is_symlink()).unwrap_or(false) {
+                if e.file_type()
+                    .map(|t| t.is_dir() && !t.is_symlink())
+                    .unwrap_or(false)
+                {
                     walk(&e.path(), depth - 1, out);
                 }
             }
@@ -67,7 +122,9 @@ fn data_dirs() -> &'static [PathBuf] {
             }
         }
         // browsers from the Store / MSIX (Arc): Packages\<package>\LocalCache\Local\<browser>\User Data
-        if let Some(pk) = std::env::var_os("LOCALAPPDATA").map(|l| PathBuf::from(l).join("Packages")) {
+        if let Some(pk) =
+            std::env::var_os("LOCALAPPDATA").map(|l| PathBuf::from(l).join("Packages"))
+        {
             for e in std::fs::read_dir(pk).into_iter().flatten().flatten() {
                 walk(&e.path().join(r"LocalCache\Local"), 2, &mut out);
             }
@@ -80,18 +137,30 @@ fn data_dirs() -> &'static [PathBuf] {
 /// `Secure Preferences` (or `Preferences`) of the profile and drops it when the extension is removed.
 fn loaded_now(folder: &Path) -> bool {
     // the path as JSON writes it: "C:\\Users\\…\\HeMiTube"
-    let needle = format!("\"path\":\"{}\"", folder.display().to_string().replace('\\', "\\\\")).to_lowercase();
+    let needle = format!(
+        "\"path\":\"{}\"",
+        folder.display().to_string().replace('\\', "\\\\")
+    )
+    .to_lowercase();
     let has = |dir: &Path| {
-        ["Secure Preferences", "Preferences"]
-            .iter()
-            .any(|f| std::fs::read(dir.join(f)).map(|b| String::from_utf8_lossy(&b).to_lowercase().contains(&needle)).unwrap_or(false))
+        ["Secure Preferences", "Preferences"].iter().any(|f| {
+            std::fs::read(dir.join(f))
+                .map(|b| String::from_utf8_lossy(&b).to_lowercase().contains(&needle))
+                .unwrap_or(false)
+        })
     };
     // the profiles: the folder itself (Opera), "Default", "Profile 1"…
     let profile = |e: &std::fs::DirEntry| {
         let n = e.file_name().to_string_lossy().to_string();
-        e.file_type().map(|t| t.is_dir()).unwrap_or(false) && (n == "Default" || n.starts_with("Profile "))
+        e.file_type().map(|t| t.is_dir()).unwrap_or(false)
+            && (n == "Default" || n.starts_with("Profile "))
     };
-    data_dirs().iter().any(|d| has(d) || std::fs::read_dir(d).map(|rd| rd.flatten().any(|e| profile(&e) && has(&e.path()))).unwrap_or(false))
+    data_dirs().iter().any(|d| {
+        has(d)
+            || std::fs::read_dir(d)
+                .map(|rd| rd.flatten().any(|e| profile(&e) && has(&e.path())))
+                .unwrap_or(false)
+    })
 }
 
 /// Finds the data folders ahead (a quarter of a second), so the first frame does not wait for it.
@@ -117,7 +186,10 @@ pub fn loaded(folder: &Path) -> bool {
 }
 
 fn esc(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
 }
 
 /// What the extensions page of the browser calls its switch and button, and where the switch is – (English, Czech).
@@ -131,18 +203,27 @@ fn words(scheme: &str) -> Words {
     match scheme {
         "edge" => Words {
             dev: ("Developer mode", "Režim vývojáře"),
-            dev_where: ("in the panel on the left (in a narrow window under ☰ at the top left)", "v panelu vlevo (v úzkém okně pod ☰ vlevo nahoře)"),
+            dev_where: (
+                "in the panel on the left (in a narrow window under ☰ at the top left)",
+                "v panelu vlevo (v úzkém okně pod ☰ vlevo nahoře)",
+            ),
             load: ("Load unpacked", "Načíst rozbalené"),
         },
         "opera" => Words {
             dev: ("Developer mode", "Režim vývojáře"),
-            dev_where: ("a switch at the top right of the page", "přepínač vpravo nahoře na stránce"),
+            dev_where: (
+                "a switch at the top right of the page",
+                "přepínač vpravo nahoře na stránce",
+            ),
             load: ("Load unpacked", "Načíst rozbalené"),
         },
         // Chrome, Brave, Vivaldi: the page of Chromium
         _ => Words {
             dev: ("Developer mode", "Režim pro vývojáře"),
-            dev_where: ("a switch at the top right of the page", "přepínač vpravo nahoře na stránce"),
+            dev_where: (
+                "a switch at the top right of the page",
+                "přepínač vpravo nahoře na stránce",
+            ),
             load: ("Load unpacked", "Načíst rozbalené"),
         },
     }
@@ -157,7 +238,11 @@ pub fn open_guide(b: &Browser, folder: &Path) -> Result<(), String> {
     // one language of the guide: (lang, texts)
     let part = |cz: bool| {
         let t = |en: &str, cs: &str| esc(if cz { cs } else { en });
-        let (dev, dev_where, load) = if cz { (w.dev.1, w.dev_where.1, w.load.1) } else { (w.dev.0, w.dev_where.0, w.load.0) };
+        let (dev, dev_where, load) = if cz {
+            (w.dev.1, w.dev_where.1, w.load.1)
+        } else {
+            (w.dev.0, w.dev_where.0, w.load.0)
+        };
         let lang = if cz { "cs" } else { "en" };
         format!(
             r#"<section lang="{lang}">
@@ -169,14 +254,36 @@ pub fn open_guide(b: &Browser, folder: &Path) -> Result<(), String> {
 </ol>
 <p class="lead">{after}</p>
 </section>"#,
-            title = t("Add HeMiTube to your browser", "Přidej HeMiTube do prohlížeče"),
-            lead = esc(&format!("{} – {}", b.name, if cz { "tři kroky – prohlížeč nedovolí žádnému programu udělat je za tebe." } else { "three steps – the browser won't let any program do them for you." })),
-            s1 = t("Copy this address, paste it into the address bar and press Enter:", "Zkopíruj tuto adresu, vlož ji do adresního řádku a stiskni Enter:"),
-            s2 = esc(&if cz { format!("Zapni {dev} ({dev_where}).") } else { format!("Turn on {dev} ({dev_where}).") }),
-            s3 = esc(&if cz {
-                format!("Klikni na {load} a vyber tuto složku (vlož ji do adresního řádku dialogu):")
+            title = t(
+                "Add HeMiTube to your browser",
+                "Přidej HeMiTube do prohlížeče"
+            ),
+            lead = esc(&format!(
+                "{} – {}",
+                b.name,
+                if cz {
+                    "tři kroky – prohlížeč nedovolí žádnému programu udělat je za tebe."
+                } else {
+                    "three steps – the browser won't let any program do them for you."
+                }
+            )),
+            s1 = t(
+                "Copy this address, paste it into the address bar and press Enter:",
+                "Zkopíruj tuto adresu, vlož ji do adresního řádku a stiskni Enter:"
+            ),
+            s2 = esc(&if cz {
+                format!("Zapni {dev} ({dev_where}).")
             } else {
-                format!("Click {load} and choose this folder (paste it into the address bar of the dialog):")
+                format!("Turn on {dev} ({dev_where}).")
+            }),
+            s3 = esc(&if cz {
+                format!(
+                    "Klikni na {load} a vyber tuto složku (vlož ji do adresního řádku dialogu):"
+                )
+            } else {
+                format!(
+                    "Click {load} and choose this folder (paste it into the address bar of the dialog):"
+                )
             }),
             after = t(
                 "HeMi Launcher updates the extension in this folder; after an update, click ⟳ next to HeMiTube on the extensions page.",
@@ -215,9 +322,16 @@ l('{first}');
         en = part(false),
         cs = part(true),
     );
-    let file = folder.parent().unwrap_or(folder).join("HeMiTube-setup.html");
+    let file = folder
+        .parent()
+        .unwrap_or(folder)
+        .join("HeMiTube-setup.html");
     std::fs::write(&file, html).map_err(|e| e.to_string())?;
-    std::process::Command::new(&b.exe).arg(&file).spawn().map(|_| ()).map_err(|e| e.to_string())
+    std::process::Command::new(&b.exe)
+        .arg(&file)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -227,7 +341,12 @@ mod live {
     #[ignore]
     fn browsers_live() {
         let all = super::found();
-        println!("{:?}", all.iter().map(|b| (b.name, b.exe.display().to_string())).collect::<Vec<_>>());
+        println!(
+            "{:?}",
+            all.iter()
+                .map(|b| (b.name, b.exe.display().to_string()))
+                .collect::<Vec<_>>()
+        );
         let folder = crate::catalog::extension_base().join("HeMiTube");
         super::open_guide(&all[0], &folder).unwrap();
     }
@@ -240,6 +359,11 @@ mod live {
         println!("{:#?} ({:?})", super::data_dirs(), t.elapsed());
         let folder = crate::catalog::extension_base().join("HeMiTube");
         let t = std::time::Instant::now();
-        println!("{} loaded: {} ({:?})", folder.display(), super::loaded_now(&folder), t.elapsed());
+        println!(
+            "{} loaded: {} ({:?})",
+            folder.display(),
+            super::loaded_now(&folder),
+            t.elapsed()
+        );
     }
 }

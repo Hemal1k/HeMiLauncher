@@ -12,7 +12,10 @@ use std::sync::mpsc::Sender;
 use std::sync::{Mutex, OnceLock};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows_sys::Win32::UI::Shell::{NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY, NOTIFYICONDATAW, Shell_NotifyIconW};
+use windows_sys::Win32::UI::Shell::{
+    NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY, NOTIFYICONDATAW,
+    Shell_NotifyIconW,
+};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 #[derive(Clone, Copy, Debug)]
@@ -52,7 +55,14 @@ pub fn show_main() {
     }
     // SAFETY: `h` is the window of the app (not null); these calls only take its handle.
     unsafe {
-        ShowWindow(h, if IsIconic(h) != 0 { SW_RESTORE } else { SW_SHOW });
+        ShowWindow(
+            h,
+            if IsIconic(h) != 0 {
+                SW_RESTORE
+            } else {
+                SW_SHOW
+            },
+        );
         SetForegroundWindow(h);
     }
     if let Some(ctx) = CTX.get() {
@@ -86,7 +96,11 @@ fn add_icon(hwnd: HWND) {
     // the call.
     unsafe {
         let icon = LoadIconW(GetModuleHandleW(null()), 1 as _);
-        nid.hIcon = if icon.is_null() { LoadIconW(null_mut(), IDI_APPLICATION) } else { icon };
+        nid.hIcon = if icon.is_null() {
+            LoadIconW(null_mut(), IDI_APPLICATION)
+        } else {
+            icon
+        };
         copy(&mut nid.szTip, &TIP.lock().unwrap());
         Shell_NotifyIconW(NIM_ADD, &nid);
     }
@@ -160,7 +174,10 @@ unsafe fn menu(hwnd: HWND) {
     // SAFETY: the menu is made, shown and destroyed here; its texts are NUL-ended and live until AppendMenuW returns.
     unsafe {
         let m = CreatePopupMenu();
-        let items = [(1usize, tr("Open HeMi Launcher", "Otevřít HeMi Launcher")), (2, tr("Check for updates", "Zkontrolovat aktualizace"))];
+        let items = [
+            (1usize, tr("Open HeMi Launcher", "Otevřít HeMi Launcher")),
+            (2, tr("Check for updates", "Zkontrolovat aktualizace")),
+        ];
         for (id, text) in items {
             let t = wide(text);
             AppendMenuW(m, MF_STRING, id, t.as_ptr());
@@ -173,7 +190,15 @@ unsafe fn menu(hwnd: HWND) {
         GetCursorPos(&mut pt);
         // the menu closes when clicked elsewhere only with the window in front
         SetForegroundWindow(hwnd);
-        let cmd = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, hwnd, null());
+        let cmd = TrackPopupMenu(
+            m,
+            TPM_RETURNCMD | TPM_RIGHTBUTTON,
+            pt.x,
+            pt.y,
+            0,
+            hwnd,
+            null(),
+        );
         PostMessageW(hwnd, WM_NULL, 0, 0);
         DestroyMenu(m);
         match cmd {
@@ -236,14 +261,35 @@ pub fn start(main_hwnd: isize, ctx: egui::Context, events: Sender<Event>, tip: &
     std::thread::spawn(|| unsafe {
         let instance = GetModuleHandleW(null());
         let class = wide("HeMiLauncherTray");
-        let wc = WNDCLASSW { lpfnWndProc: Some(proc), hInstance: instance, lpszClassName: class.as_ptr(), ..std::mem::zeroed() };
+        let wc = WNDCLASSW {
+            lpfnWndProc: Some(proc),
+            hInstance: instance,
+            lpszClassName: class.as_ptr(),
+            ..std::mem::zeroed()
+        };
         RegisterClassW(&wc);
         let name = wide("HeMiLauncherTray");
         // a hidden top-level window (not message-only): it gets "TaskbarCreated" when the notification area starts again
-        let hwnd = CreateWindowExW(0, class.as_ptr(), name.as_ptr(), 0, 0, 0, 0, 0, null_mut(), null_mut(), instance, null());
+        let hwnd = CreateWindowExW(
+            0,
+            class.as_ptr(),
+            name.as_ptr(),
+            0,
+            0,
+            0,
+            0,
+            0,
+            null_mut(),
+            null_mut(),
+            instance,
+            null(),
+        );
         TRAY.store(hwnd as isize, Ordering::Relaxed);
         let tc = wide("TaskbarCreated");
-        TASKBAR_CREATED.store(RegisterWindowMessageW(tc.as_ptr()) as isize, Ordering::Relaxed);
+        TASKBAR_CREATED.store(
+            RegisterWindowMessageW(tc.as_ptr()) as isize,
+            Ordering::Relaxed,
+        );
         add_icon(hwnd);
         let mut msg: MSG = std::mem::zeroed();
         while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {

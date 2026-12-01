@@ -1,5 +1,5 @@
 //! A notification of Windows under the name and icon of HeMi Launcher (its own app id), and the state the other HeMi apps
-//! read: %LocalAppData%\HeMi\HeMiLauncher\updates.txt – one line "<id> <new version>" per app with an update (HeMiDock shows
+//! read: %AppData%\HeMi\HeMiLauncher\updates.txt – one line "<id> <new version>" per app with an update (HeMiDock shows
 //! them as a status icon that opens the launcher).
 
 use std::path::PathBuf;
@@ -9,7 +9,7 @@ const APP_ID: &str = "HeMi.HeMiLauncher";
 pub const SHOW: &str = "--show";
 
 fn local_dir() -> PathBuf {
-    std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_default().join("HeMi").join("HeMiLauncher")
+    crate::settings::data_dir()
 }
 
 pub fn toast(title: &str, text: &str) -> bool {
@@ -31,9 +31,18 @@ pub fn toast(title: &str, text: &str) -> bool {
         let proto = r"Software\Classes\hemilauncher";
         crate::reg::write_user(proto, "", "URL:HeMi Launcher");
         crate::reg::write_user(proto, "URL Protocol", "");
-        crate::reg::write_user(&format!(r"{proto}\shell\open\command"), "", &format!("\"{}\" {SHOW}", exe.display()));
+        crate::reg::write_user(
+            &format!(r"{proto}\shell\open\command"),
+            "",
+            &format!("\"{}\" {SHOW}", exe.display()),
+        );
     }
-    let esc = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;");
+    let esc = |s: &str| {
+        s.replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
+            .replace('"', "&quot;")
+    };
     let xml = format!(
         r#"<toast activationType="protocol" launch="hemilauncher:updates"><visual><binding template="ToastGeneric"><text>{}</text><text>{}</text></binding></visual></toast>"#,
         esc(title),
@@ -55,6 +64,9 @@ pub fn toast(title: &str, text: &str) -> bool {
 /// The apps with an update, for the other HeMi apps (empty: all up to date).
 pub fn write_updates(updates: &[(&str, String)]) {
     let _ = std::fs::create_dir_all(local_dir());
-    let text: String = updates.iter().map(|(id, v)| format!("{id} {v}\n")).collect();
+    let text: String = updates
+        .iter()
+        .map(|(id, v)| format!("{id} {v}\n"))
+        .collect();
     let _ = std::fs::write(local_dir().join("updates.txt"), text);
 }

@@ -8,7 +8,7 @@ use crate::settings::{self, Settings};
 use crate::theme::{self, Palette, glyph};
 use crate::tray::{self, Event};
 use crate::watch::{self, Ctx, Phase, State};
-use crate::widgets::{Btn, Tone, card, info_bar, progress, row_layout, section, toggle};
+use crate::widgets::{Btn, Tone, card, info_bar, progress, row_layout, section, toast, toggle};
 use eframe::egui::{self, Align, Layout, Margin, RichText, vec2};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::collections::HashMap;
@@ -117,7 +117,11 @@ impl LauncherApp {
             _ => 0,
         };
         let mica = theme::style_window(hwnd, &p, true);
-        let c = Ctx { state: Arc::new(Mutex::new(State::default())), settings: Arc::new(Mutex::new(Settings::load())), egui: cc.egui_ctx.clone() };
+        let c = Ctx {
+            state: Arc::new(Mutex::new(State::default())),
+            settings: Arc::new(Mutex::new(Settings::load())),
+            egui: cc.egui_ctx.clone(),
+        };
         let (events_tx, events) = channel();
         tray::start(hwnd, cc.egui_ctx.clone(), events_tx, &watch::tip(0));
         let (now, now_rx) = channel();
@@ -125,11 +129,22 @@ impl LauncherApp {
         let mut icons = HashMap::new();
         for a in APPS.iter().chain(std::iter::once(&LAUNCHER)) {
             let img = egui::ColorImage::from_rgba_unmultiplied([64, 64], a.icon);
-            icons.insert(a.id, cc.egui_ctx.load_texture(a.id, img, egui::TextureOptions::LINEAR));
+            icons.insert(
+                a.id,
+                cc.egui_ctx
+                    .load_texture(a.id, img, egui::TextureOptions::LINEAR),
+            );
         }
         // the GitHub mark (white, tinted when drawn)
-        let img = egui::ColorImage::from_rgba_unmultiplied([64, 64], include_bytes!("../assets/github-64.rgba"));
-        icons.insert("github", cc.egui_ctx.load_texture("github", img, egui::TextureOptions::LINEAR));
+        let img = egui::ColorImage::from_rgba_unmultiplied(
+            [64, 64],
+            include_bytes!("../assets/github-64.rgba"),
+        );
+        icons.insert(
+            "github",
+            cc.egui_ctx
+                .load_texture("github", img, egui::TextureOptions::LINEAR),
+        );
         let mut app = LauncherApp {
             c,
             now,
@@ -163,14 +178,21 @@ impl LauncherApp {
     fn read_installed(&mut self) {
         self.installed = APPS.iter().map(|a| (a.id, catalog::installed(a))).collect();
         let s = self.c.settings.lock().unwrap().clone();
-        self.portable = APPS.iter().map(|a| (a.id, catalog::portable(a, &s.portable_for(a.id)))).collect();
+        self.portable = APPS
+            .iter()
+            .map(|a| (a.id, catalog::portable(a, &s.portable_for(a.id))))
+            .collect();
         self.vlc_choices = crate::vlc::choices();
         self.vlc_now = crate::vlc::current();
         self.installed_read = Instant::now();
     }
 
     fn toast(&mut self, text: impl Into<String>, tone: Tone) {
-        self.toast = Some(Toast { text: text.into(), tone, until: Instant::now() + Duration::from_secs(6) });
+        self.toast = Some(Toast {
+            text: text.into(),
+            tone,
+            until: Instant::now() + Duration::from_secs(6),
+        });
     }
 
     /// Light / dark or the accent colour changed (in Windows or in HeMiDock): the new colours at once.
@@ -189,7 +211,11 @@ impl LauncherApp {
     }
 
     fn backdrop(&self) -> egui::Color32 {
-        if self.mica { egui::Color32::TRANSPARENT } else { self.p.bg }
+        if self.mica {
+            egui::Color32::TRANSPARENT
+        } else {
+            self.p.bg
+        }
     }
 
     fn poll(&mut self) {
@@ -202,7 +228,8 @@ impl LauncherApp {
                 Event::Quit => {}
             }
         }
-        let messages: Vec<(String, bool)> = std::mem::take(&mut self.c.state.lock().unwrap().messages);
+        let messages: Vec<(String, bool)> =
+            std::mem::take(&mut self.c.state.lock().unwrap().messages);
         for (text, ok) in messages {
             self.toast(text, if ok { Tone::Success } else { Tone::Critical });
             self.read_installed();
@@ -210,7 +237,11 @@ impl LauncherApp {
         if self.installed_read.elapsed() > Duration::from_secs(3) {
             self.read_installed();
         }
-        if self.toast.as_ref().is_some_and(|t| Instant::now() > t.until) {
+        if self
+            .toast
+            .as_ref()
+            .is_some_and(|t| Instant::now() > t.until)
+        {
             self.toast = None;
         }
     }
@@ -222,36 +253,60 @@ impl LauncherApp {
         ui.horizontal(|ui| {
             ui.set_min_height(40.0);
             if self.page != Page::Apps {
-                if Btn::new("").icon(glyph::BACK).subtle().show(ui, &p).clicked() {
+                if Btn::new("")
+                    .icon(glyph::BACK)
+                    .subtle()
+                    .show(ui, &p)
+                    .clicked()
+                {
                     acts.push(Action::Go(Page::Apps));
                 }
                 ui.add_space(4.0);
             }
             let title = match self.page {
                 Page::Apps => "HeMi Launcher".to_string(),
-                Page::Notes(id) => format!("{} {}", tr("What's new –", "Co je nového –"), name_of(id)),
+                Page::Notes(id) => {
+                    format!("{} {}", tr("What's new –", "Co je nového –"), name_of(id))
+                }
                 Page::Settings => tr("Settings", "Nastavení").into(),
             };
-            ui.label(RichText::new(title).font(theme::display(28.0)).color(p.text));
+            ui.label(
+                RichText::new(title)
+                    .font(theme::display(28.0))
+                    .color(p.text),
+            );
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if self.page != Page::Apps {
                     return;
                 }
                 // the settings and About on one page
-                if Btn::new("").icon(glyph::SETTINGS).subtle().show(ui, &p).clicked() {
+                if Btn::new("")
+                    .icon(glyph::SETTINGS)
+                    .subtle()
+                    .show(ui, &p)
+                    .clicked()
+                {
                     acts.push(Action::Go(Page::Settings));
                 }
                 // all HeMi apps on the web
                 if self.web_button(ui) {
                     acts.push(Action::Url(SITE.into()));
                 }
-                let check = Btn::new("").icon(glyph::REFRESH).subtle().enabled(!st.checking).tip(tr("Check for updates", "Zkontrolovat aktualizace"));
+                let check = Btn::new("")
+                    .icon(glyph::REFRESH)
+                    .subtle()
+                    .enabled(!st.checking)
+                    .tip(tr("Check for updates", "Zkontrolovat aktualizace"));
                 if check.show(ui, &p).clicked() {
                     acts.push(Action::Check);
                 }
                 // when it last looked (the state of each app is in its card)
                 if st.checking {
-                    ui.label(RichText::new(tr("Checking…", "Kontroluji…")).size(12.0).color(p.text2));
+                    ui.label(
+                        RichText::new(tr("Checking…", "Kontroluji…"))
+                            .size(12.0)
+                            .color(p.text2),
+                    );
                     ui.add(egui::Spinner::new().size(14.0).color(p.accent_text));
                 } else if let Some(t) = st.checked {
                     ui.label(RichText::new(ago(t)).size(12.0).color(p.text3));
@@ -259,8 +314,18 @@ impl LauncherApp {
                 // always there; it works when something has a new version
                 let ups = self.app_updates(st);
                 ui.add_space(8.0);
-                let tip = if ups.is_empty() { tr("Everything is up to date", "Vše je aktuální") } else { tr("Installs every new version", "Nainstaluje všechny nové verze") };
-                let all = Btn::new(tr("Update all", "Aktualizovat vše")).accent().enabled(!ups.is_empty() && st.busy.is_empty()).tip(tip);
+                let tip = if ups.is_empty() {
+                    tr("Everything is up to date", "Vše je aktuální")
+                } else {
+                    tr(
+                        "Installs every new version",
+                        "Nainstaluje všechny nové verze",
+                    )
+                };
+                let all = Btn::new(tr("Update all", "Aktualizovat vše"))
+                    .accent()
+                    .enabled(!ups.is_empty() && st.busy.is_empty())
+                    .tip(tip);
                 if all.show(ui, &p).clicked() {
                     acts.push(Action::UpdateAll);
                 }
@@ -281,8 +346,12 @@ impl LauncherApp {
     fn app_updates(&self, st: &State) -> Vec<&'static str> {
         APPS.iter()
             .filter(|a| {
-                let Some(v) = self.current(a.id) else { return false };
-                st.releases.get(a.id).is_some_and(|r| catalog::newer(&r.version, &v))
+                let Some(v) = self.current(a.id) else {
+                    return false;
+                };
+                st.releases
+                    .get(a.id)
+                    .is_some_and(|r| catalog::newer(&r.version, &v))
             })
             .map(|a| a.id)
             .collect()
@@ -291,7 +360,9 @@ impl LauncherApp {
     /// A new version of the launcher itself.
     fn launcher_bar(&self, ui: &mut egui::Ui, st: &State, acts: &mut Vec<Action>) {
         let p = self.p;
-        let Some(r) = st.releases.get(LAUNCHER.id) else { return };
+        let Some(r) = st.releases.get(LAUNCHER.id) else {
+            return;
+        };
         if !catalog::newer(&r.version, env!("CARGO_PKG_VERSION")) {
             return;
         }
@@ -299,7 +370,12 @@ impl LauncherApp {
             .fill(p.info_bg)
             .stroke(egui::Stroke::new(1.0, p.card_stroke))
             .corner_radius(crate::widgets::CARD_RADIUS)
-            .inner_margin(Margin { left: 16, right: 14, top: 10, bottom: 10 })
+            .inner_margin(Margin {
+                left: 16,
+                right: 14,
+                top: 10,
+                bottom: 10,
+            })
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 row_layout(ui, 44.0, |ui| {
@@ -307,14 +383,36 @@ impl LauncherApp {
                     ui.add_space(8.0);
                     ui.vertical(|ui| {
                         ui.spacing_mut().item_spacing.y = 1.0;
-                        ui.label(RichText::new(format!("{} {}", tr("HeMi Launcher – a new version", "HeMi Launcher – nová verze"), r.version)).font(theme::semibold(14.0)).color(p.text));
-                        ui.label(RichText::new(tr("It restarts after the update.", "Po aktualizaci se znovu spustí.")).size(12.0).color(p.text2));
+                        ui.label(
+                            RichText::new(format!(
+                                "{} {}",
+                                tr(
+                                    "HeMi Launcher – a new version",
+                                    "HeMi Launcher – nová verze"
+                                ),
+                                r.version
+                            ))
+                            .font(theme::semibold(14.0))
+                            .color(p.text),
+                        );
+                        ui.label(
+                            RichText::new(tr(
+                                "It restarts after the update.",
+                                "Po aktualizaci se znovu spustí.",
+                            ))
+                            .size(12.0)
+                            .color(p.text2),
+                        );
                     });
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if let Some(phase) = st.busy.get(LAUNCHER.id) {
                             phase_ui(ui, &p, phase);
                         } else {
-                            if Btn::new(tr("Update", "Aktualizovat")).accent().show(ui, &p).clicked() {
+                            if Btn::new(tr("Update", "Aktualizovat"))
+                                .accent()
+                                .show(ui, &p)
+                                .clicked()
+                            {
                                 acts.push(Action::UpdateSelf);
                             }
                         }
@@ -329,10 +427,19 @@ impl LauncherApp {
     /// A subtle button with the GitHub mark (the system icon font has none), the size of the other icon buttons.
     fn github_button(&self, ui: &mut egui::Ui) -> bool {
         let p = self.p;
-        let resp = Btn::new("").icon(' ').subtle().tip(tr("Project on GitHub", "Projekt na GitHubu")).show(ui, &p);
+        let resp = Btn::new("")
+            .icon(' ')
+            .subtle()
+            .tip(tr("GitHub", "GitHub"))
+            .show(ui, &p);
         if let Some(t) = self.icons.get("github") {
             let r = egui::Rect::from_center_size(resp.rect.center(), vec2(16.0, 16.0));
-            ui.painter().image(t.id(), r, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), p.text);
+            ui.painter().image(
+                t.id(),
+                r,
+                egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+                p.text,
+            );
         }
         resp.clicked()
     }
@@ -341,7 +448,11 @@ impl LauncherApp {
     /// other icons of the bar.
     fn web_button(&self, ui: &mut egui::Ui) -> bool {
         let p = self.p;
-        let resp = Btn::new("").icon(' ').subtle().tip("hemal1k.github.io").show(ui, &p);
+        let resp = Btn::new("")
+            .icon(' ')
+            .subtle()
+            .tip("hemal1k.github.io")
+            .show(ui, &p);
         let r = egui::Rect::from_center_size(resp.rect.center(), vec2(16.0, 16.0));
         let at = |x: f32, y: f32| egui::pos2(r.min.x + x / 4.0, r.min.y + y / 4.0); // from the 64 × 64 of the website icon
         let painter = ui.painter();
@@ -365,7 +476,20 @@ impl LauncherApp {
         self.launcher_bar(ui, st, acts);
         // only when the check failed (no internet, GitHub limits…)
         if let Some(e) = st.check_error.as_ref().filter(|_| !st.checking) {
-            info_bar(ui, &self.p, Tone::Caution, &format!("{} – {}", tr("Could not check for updates", "Aktualizace se nepodařilo zkontrolovat"), short(e)), None);
+            info_bar(
+                ui,
+                &self.p,
+                Tone::Caution,
+                &format!(
+                    "{} – {}",
+                    tr(
+                        "Could not check for updates",
+                        "Aktualizace se nepodařilo zkontrolovat"
+                    ),
+                    short(e)
+                ),
+                None,
+            );
             ui.add_space(4.0);
         }
         ui.add_space(14.0);
@@ -381,7 +505,13 @@ impl LauncherApp {
     }
 
     /// Cards in a grid, as on the website: as many columns as fit (at least 300 px each).
-    fn cards(&self, ui: &mut egui::Ui, list: &[&'static AppInfo], st: &State, acts: &mut Vec<Action>) {
+    fn cards(
+        &self,
+        ui: &mut egui::Ui,
+        list: &[&'static AppInfo],
+        st: &State,
+        acts: &mut Vec<Action>,
+    ) {
         let gap = 10.0;
         let w = ui.available_width();
         let cols = (((w + gap) / (300.0 + gap)).floor() as usize).clamp(1, 3);
@@ -406,8 +536,15 @@ impl LauncherApp {
         let p = self.p;
         let installed = self.installed.get(a.id).cloned().flatten();
         // the portable version counts only when the app is not installed
-        let portable = if installed.is_none() { self.portable.get(a.id).cloned().flatten() } else { None };
-        let have = installed.as_ref().map(|i| i.version.clone()).or_else(|| portable.as_ref().map(|p| p.version.clone()));
+        let portable = if installed.is_none() {
+            self.portable.get(a.id).cloned().flatten()
+        } else {
+            None
+        };
+        let have = installed
+            .as_ref()
+            .map(|i| i.version.clone())
+            .or_else(|| portable.as_ref().map(|p| p.version.clone()));
         let release = st.releases.get(a.id);
         // HeMiMizer: Install + Portable, or only Download while its latest release has no installer
         let kind = a.kind_for(release);
@@ -416,12 +553,22 @@ impl LauncherApp {
             _ => false,
         };
         // the extension already loaded in a browser: no "Add to browser" then
-        let in_browser = kind == Kind::Extension && portable.is_some() && crate::browsers::loaded(&catalog::extension_base().join(a.id));
+        let in_browser = kind == Kind::Extension
+            && portable.is_some()
+            && crate::browsers::loaded(&catalog::extension_base().join(a.id));
         let frame = egui::Frame::new()
             .fill(p.card)
-            .stroke(egui::Stroke::new(1.0, if update { p.accent } else { p.card_stroke }))
+            .stroke(egui::Stroke::new(
+                1.0,
+                if update { p.accent } else { p.card_stroke },
+            ))
             .corner_radius(crate::widgets::CARD_RADIUS)
-            .inner_margin(Margin { left: 18, right: 16, top: 16, bottom: 14 });
+            .inner_margin(Margin {
+                left: 18,
+                right: 16,
+                top: 16,
+                bottom: 14,
+            });
         frame.show(ui, |ui| {
             ui.set_width(ui.available_width());
             // the head: icon, name, where it is on this PC; the version on the right
@@ -611,14 +758,36 @@ impl LauncherApp {
     }
 
     /// Under an update: "What's new in X" that unfolds the notes of the release right there.
-    fn notes_fold(&self, ui: &mut egui::Ui, id: &'static str, r: &crate::github::Release, acts: &mut Vec<Action>) {
+    fn notes_fold(
+        &self,
+        ui: &mut egui::Ui,
+        id: &'static str,
+        r: &crate::github::Release,
+        acts: &mut Vec<Action>,
+    ) {
         let p = self.p;
         let open = self.notes_open.contains(id);
         let resp = ui
             .horizontal(|ui| {
-                let arrow = if open { glyph::CHEVRON_DOWN } else { glyph::CHEVRON_RIGHT };
-                ui.label(RichText::new(arrow.to_string()).font(theme::icon(10.0)).color(p.accent_text));
-                ui.label(RichText::new(format!("{} {}", tr("What's new in", "Co je nového ve verzi"), r.version)).size(13.0).color(p.accent_text));
+                let arrow = if open {
+                    glyph::CHEVRON_DOWN
+                } else {
+                    glyph::CHEVRON_RIGHT
+                };
+                ui.label(
+                    RichText::new(arrow.to_string())
+                        .font(theme::icon(10.0))
+                        .color(p.accent_text),
+                );
+                ui.label(
+                    RichText::new(format!(
+                        "{} {}",
+                        tr("What's new in", "Co je nového ve verzi"),
+                        r.version
+                    ))
+                    .size(13.0)
+                    .color(p.accent_text),
+                );
             })
             .response
             .interact(egui::Sense::click());
@@ -630,13 +799,20 @@ impl LauncherApp {
         }
         if open {
             ui.add_space(4.0);
-            egui::Frame::new().fill(p.bg).corner_radius(6).inner_margin(Margin::symmetric(10, 8)).show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                egui::ScrollArea::vertical().id_salt(("notes", id)).max_height(220.0).show(ui, |ui| {
-                    ui.spacing_mut().item_spacing.y = 3.0;
-                    self.notes_body(ui, &r.notes);
+            egui::Frame::new()
+                .fill(p.bg)
+                .corner_radius(6)
+                .inner_margin(Margin::symmetric(10, 8))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    egui::ScrollArea::vertical()
+                        .id_salt(("notes", id))
+                        .max_height(220.0)
+                        .show(ui, |ui| {
+                            ui.spacing_mut().item_spacing.y = 3.0;
+                            self.notes_body(ui, &r.notes);
+                        });
                 });
-            });
         }
     }
 
@@ -647,14 +823,25 @@ impl LauncherApp {
             let t = line.trim_end();
             if let Some(h) = t.strip_prefix('#') {
                 ui.add_space(4.0);
-                ui.label(RichText::new(h.trim_start_matches('#').trim()).font(theme::semibold(14.0)).color(p.text));
-            } else if let Some(item) = t.trim_start().strip_prefix("- ").or_else(|| t.trim_start().strip_prefix("* ")) {
+                ui.label(
+                    RichText::new(h.trim_start_matches('#').trim())
+                        .font(theme::semibold(14.0))
+                        .color(p.text),
+                );
+            } else if let Some(item) = t
+                .trim_start()
+                .strip_prefix("- ")
+                .or_else(|| t.trim_start().strip_prefix("* "))
+            {
                 let indent = (t.len() - t.trim_start().len()) as f32 * 6.0;
                 // the bullet, and the text wrapped next to it
                 ui.horizontal_top(|ui| {
                     ui.add_space(indent);
                     ui.label(RichText::new("•").size(13.0).color(p.text2));
-                    ui.add(egui::Label::new(RichText::new(plain(item)).size(13.0).color(p.text)).wrap());
+                    ui.add(
+                        egui::Label::new(RichText::new(plain(item)).size(13.0).color(p.text))
+                            .wrap(),
+                    );
                 });
             } else if !t.trim().is_empty() {
                 ui.label(RichText::new(plain(t)).size(13.0).color(p.text));
@@ -669,12 +856,24 @@ impl LauncherApp {
             return;
         };
         ui.horizontal(|ui| {
-            ui.label(RichText::new(format!("{} {}", tr("Version", "Verze"), r.version)).font(theme::semibold(14.0)).color(p.text));
+            ui.label(
+                RichText::new(format!("{} {}", tr("Version", "Verze"), r.version))
+                    .font(theme::semibold(14.0))
+                    .color(p.text),
+            );
             ui.label(RichText::new(i18n::date(&r.date)).size(13.0).color(p.text2));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if Btn::new(tr("On GitHub", "Na GitHubu")).icon(glyph::GLOBE).show(ui, &p).clicked() {
+                if Btn::new(tr("On GitHub", "Na GitHubu"))
+                    .icon(glyph::GLOBE)
+                    .show(ui, &p)
+                    .clicked()
+                {
                     // the page of the release (only a link to the HeMi projects is kept), else the releases of the project
-                    let page = if r.page.is_empty() { format!("https://github.com/Hemal1k/{id}/releases") } else { r.page.clone() };
+                    let page = if r.page.is_empty() {
+                        format!("https://github.com/Hemal1k/{id}/releases")
+                    } else {
+                        r.page.clone()
+                    };
                     acts.push(Action::Url(page));
                 }
             });
@@ -697,7 +896,15 @@ impl LauncherApp {
                 row_layout(ui, 44.0, |ui| {
                     ui.label(RichText::new(title).size(14.0).color(p.text));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        ui.label(RichText::new(if on { tr("On", "Zapnuto") } else { tr("Off", "Vypnuto") }).size(14.0).color(p.text));
+                        ui.label(
+                            RichText::new(if on {
+                                tr("On", "Zapnuto")
+                            } else {
+                                tr("Off", "Vypnuto")
+                            })
+                            .size(14.0)
+                            .color(p.text),
+                        );
                         clicked = toggle(ui, &p, on).clicked();
                     });
                 });
@@ -707,14 +914,30 @@ impl LauncherApp {
         // the same at the top of every HeMi app: theme and language
         section(ui, &p, tr("Appearance", "Vzhled"));
         for (title, current, items, which) in [
-            (tr("Theme", "Motiv"), self.look.theme, [tr("Automatic", "Automaticky"), tr("Light", "Světlý"), tr("Dark", "Tmavý")], 0),
-            (tr("Language", "Jazyk"), self.look.language, [tr("Automatic", "Automaticky"), "English", "Čeština"], 1),
+            (
+                tr("Theme", "Motiv"),
+                self.look.theme,
+                [
+                    tr("Automatic", "Automaticky"),
+                    tr("Light", "Světlý"),
+                    tr("Dark", "Tmavý"),
+                ],
+                0,
+            ),
+            (
+                tr("Language", "Jazyk"),
+                self.look.language,
+                [tr("Automatic", "Automaticky"), "English", "Čeština"],
+                1,
+            ),
         ] {
             card(ui, &p, |ui| {
                 row_layout(ui, 44.0, |ui| {
                     ui.label(RichText::new(title).size(14.0).color(p.text));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if let Some(i) = crate::widgets::dropdown(ui, &p, current as usize, &items, 220.0) {
+                        if let Some(i) =
+                            crate::widgets::dropdown(ui, &p, current as usize, &items, 220.0)
+                        {
                             let mut l = self.look;
                             if which == 0 {
                                 l.theme = i as u8;
@@ -729,8 +952,18 @@ impl LauncherApp {
         }
         ui.add_space(14.0);
         section(ui, &p, tr("Updates", "Aktualizace"));
-        if row(ui, tr("Check for updates automatically", "Automaticky kontrolovat aktualizace"), s.auto_check) {
-            acts.push(Action::Set(Settings { auto_check: !s.auto_check, ..s.clone() }));
+        if row(
+            ui,
+            tr(
+                "Check for updates automatically",
+                "Automaticky kontrolovat aktualizace",
+            ),
+            s.auto_check,
+        ) {
+            acts.push(Action::Set(Settings {
+                auto_check: !s.auto_check,
+                ..s.clone()
+            }));
         }
         // how often – only while it looks by itself (the user, 2026-11-25)
         if s.auto_check {
@@ -741,31 +974,72 @@ impl LauncherApp {
                 tr("Every 12 hours", "Každých 12 hodin"),
                 tr("Once a day", "Jednou denně"),
             ];
-            let current = crate::settings::CHECK_HOURS.iter().position(|h| *h == s.check_hours).unwrap_or(2);
+            let current = crate::settings::CHECK_HOURS
+                .iter()
+                .position(|h| *h == s.check_hours)
+                .unwrap_or(2);
             card(ui, &p, |ui| {
                 row_layout(ui, 44.0, |ui| {
-                    ui.label(RichText::new(tr("How often", "Jak často")).size(14.0).color(p.text));
+                    ui.label(
+                        RichText::new(tr("How often", "Jak často"))
+                            .size(14.0)
+                            .color(p.text),
+                    );
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if let Some(i) = crate::widgets::dropdown(ui, &p, current, &names, 220.0) {
-                            acts.push(Action::Set(Settings { check_hours: crate::settings::CHECK_HOURS[i], ..s.clone() }));
+                            acts.push(Action::Set(Settings {
+                                check_hours: crate::settings::CHECK_HOURS[i],
+                                ..s.clone()
+                            }));
                         }
                     });
                 });
             });
         }
-        if row(ui, tr("Install updates in the background", "Instalovat aktualizace na pozadí"), s.auto_install) {
-            acts.push(Action::Set(Settings { auto_install: !s.auto_install, ..s.clone() }));
+        if row(
+            ui,
+            tr(
+                "Install updates in the background",
+                "Instalovat aktualizace na pozadí",
+            ),
+            s.auto_install,
+        ) {
+            acts.push(Action::Set(Settings {
+                auto_install: !s.auto_install,
+                ..s.clone()
+            }));
         }
-        if row(ui, tr("Notify about new versions", "Upozorňovat na nové verze"), s.notify) {
-            acts.push(Action::Set(Settings { notify: !s.notify, ..s.clone() }));
+        if row(
+            ui,
+            tr("Notify about new versions", "Upozorňovat na nové verze"),
+            s.notify,
+        ) {
+            acts.push(Action::Set(Settings {
+                notify: !s.notify,
+                ..s.clone()
+            }));
         }
         ui.add_space(14.0);
         section(ui, &p, tr("Start", "Spouštění"));
-        if row(ui, tr("Start with Windows", "Spouštět s Windows"), self.autostart) {
+        if row(
+            ui,
+            tr("Start with Windows", "Spouštět s Windows"),
+            self.autostart,
+        ) {
             acts.push(Action::Autostart(!self.autostart));
         }
-        if row(ui, tr("Hide in the notification area when closed", "Zavřením okna se skryje do oznamovací oblasti"), s.tray_on_close) {
-            acts.push(Action::Set(Settings { tray_on_close: !s.tray_on_close, ..s.clone() }));
+        if row(
+            ui,
+            tr(
+                "Hide in the notification area when closed",
+                "Zavřením okna se skryje do oznamovací oblasti",
+            ),
+            s.tray_on_close,
+        ) {
+            acts.push(Action::Set(Settings {
+                tray_on_close: !s.tray_on_close,
+                ..s.clone()
+            }));
         }
         ui.add_space(14.0);
         section(ui, &p, tr("Portable versions", "Portable verze"));
@@ -774,7 +1048,15 @@ impl LauncherApp {
                 // the Downloads folder unless another one is chosen
                 let detail = s.portable().display().to_string();
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if !s.portable_dir.trim().is_empty() && Btn::new(tr("Downloads", "Stažené soubory")).tip(tr("Back to the Downloads folder", "Zpět do složky Stažené soubory")).show(ui, &p).clicked() {
+                    if !s.portable_dir.trim().is_empty()
+                        && Btn::new(tr("Downloads", "Stažené soubory"))
+                            .tip(tr(
+                                "Back to the Downloads folder",
+                                "Zpět do složky Stažené soubory",
+                            ))
+                            .show(ui, &p)
+                            .clicked()
+                    {
                         acts.push(Action::ClearPortableDir);
                     }
                     if Btn::new(tr("Choose…", "Vybrat…")).show(ui, &p).clicked() {
@@ -783,8 +1065,18 @@ impl LauncherApp {
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                         ui.vertical(|ui| {
                             ui.spacing_mut().item_spacing.y = 1.0;
-                            ui.label(RichText::new(tr("Default folder for portable versions", "Výchozí složka pro portable verze")).size(14.0).color(p.text));
-                            ui.add(egui::Label::new(RichText::new(detail).size(12.0).color(p.text2)).truncate());
+                            ui.label(
+                                RichText::new(tr(
+                                    "Default folder for portable versions",
+                                    "Výchozí složka pro portable verze",
+                                ))
+                                .size(14.0)
+                                .color(p.text),
+                            );
+                            ui.add(
+                                egui::Label::new(RichText::new(detail).size(12.0).color(p.text2))
+                                    .truncate(),
+                            );
                         });
                     });
                 });
@@ -794,11 +1086,20 @@ impl LauncherApp {
         // the log (off unless switched on) and the folder of the settings, for finding a problem
         section(ui, &p, tr("Troubleshooting", "Řešení potíží"));
         if row(ui, tr("Logging", "Logování"), s.logging) {
-            acts.push(Action::Set(Settings { logging: !s.logging, ..s.clone() }));
+            acts.push(Action::Set(Settings {
+                logging: !s.logging,
+                ..s.clone()
+            }));
         }
         let items = [
-            (tr("Open log", "Otevřít log"), r"%AppData%\HeMi\HeMiLauncher\Logs"),
-            (tr("Open settings folder", "Otevřít složku nastavení"), r"%AppData%\HeMi\HeMiLauncher"),
+            (
+                tr("Open log", "Otevřít log"),
+                r"%AppData%\HeMi\HeMiLauncher\Logs",
+            ),
+            (
+                tr("Open app folder", "Otevřít složku aplikace"),
+                r"%AppData%\HeMi\HeMiLauncher",
+            ),
         ];
         match card(ui, &p, |ui| crate::widgets::button_row(ui, &p, &items)) {
             Some(0) => acts.push(Action::OpenLog),
@@ -825,9 +1126,17 @@ impl LauncherApp {
         value(ui, tr("Version", "Verze"), env!("CARGO_PKG_VERSION"));
         // the links side by side in one card (they wrap when the window is narrow)
         let links: Vec<(&str, &str, Action)> = vec![
-            (tr("Project on GitHub", "Projekt na GitHubu"), PROJECT, Action::Url(PROJECT.into())),
-            (tr("What's new", "Co je nového"), RELEASES, Action::Url(RELEASES.into())),
-            (tr("Report a problem", "Nahlásit problém"), CONTACT, Action::Url(CONTACT.into())),
+            (tr("GitHub", "GitHub"), PROJECT, Action::Url(PROJECT.into())),
+            (
+                tr("What's new", "Co je nového"),
+                RELEASES,
+                Action::Url(RELEASES.into()),
+            ),
+            (
+                tr("Report a problem", "Nahlásit problém"),
+                CONTACT,
+                Action::Url(CONTACT.into()),
+            ),
             (tr("Licenses", "Licence"), "", Action::Licences),
         ];
         ui.add_space(10.0);
@@ -878,7 +1187,10 @@ impl LauncherApp {
             (Some(o), Some(i)) => (o.height() - i.height()).max(0.0),
             _ => 40.0,
         };
-        let ppp = vp.native_pixels_per_point.unwrap_or_else(|| ctx.pixels_per_point()).max(0.5);
+        let ppp = vp
+            .native_pixels_per_point
+            .unwrap_or_else(|| ctx.pixels_per_point())
+            .max(0.5);
         let work = work_area(self.hwnd).map(|(top, bottom)| (top / ppp, bottom / ppp));
         let max = work.map_or(f32::MAX, |(top, bottom)| bottom - top - frame);
         let want = (now.y + extra).ceil().min(max).max(480.0);
@@ -891,7 +1203,10 @@ impl LauncherApp {
         if let (Some((top, bottom)), Some(o)) = (work, vp.outer_rect)
             && o.min.y + frame + want > bottom
         {
-            ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(o.min.x, (bottom - frame - want).max(top))));
+            ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(
+                o.min.x,
+                (bottom - frame - want).max(top),
+            )));
         }
     }
 
@@ -905,7 +1220,9 @@ impl LauncherApp {
                     }
                     self.look = l;
                     // the new colours at once, not after the next look at the theme
-                    self.theme_checked = Instant::now().checked_sub(Duration::from_secs(5)).unwrap_or_else(Instant::now);
+                    self.theme_checked = Instant::now()
+                        .checked_sub(Duration::from_secs(5))
+                        .unwrap_or_else(Instant::now);
                 }
                 Action::Go(page) => self.page = page,
                 Action::Check => {
@@ -915,8 +1232,11 @@ impl LauncherApp {
                 Action::UpdateAll => {
                     let st = self.c.state.lock().unwrap();
                     // (id, only the portable version is on this PC)
-                    let ids: Vec<(&'static str, bool)> =
-                        self.app_updates(&st).into_iter().map(|id| (id, !matches!(self.installed.get(id), Some(Some(_))))).collect();
+                    let ids: Vec<(&'static str, bool)> = self
+                        .app_updates(&st)
+                        .into_iter()
+                        .map(|id| (id, !matches!(self.installed.get(id), Some(Some(_)))))
+                        .collect();
                     drop(st);
                     self.c.spawn(move |c| {
                         for (id, portable) in ids {
@@ -939,7 +1259,13 @@ impl LauncherApp {
                 }
                 Action::VlcSkin(colour, size) => {
                     match crate::vlc::apply(&colour, size) {
-                        Ok(()) => self.toast(tr("Set in VLC – start (or restart) VLC", "Nastaveno ve VLC – spusť (nebo restartuj) VLC"), Tone::Success),
+                        Ok(()) => self.toast(
+                            tr(
+                                "Set in VLC – start (or restart) VLC",
+                                "Nastaveno ve VLC – spusť (nebo restartuj) VLC",
+                            ),
+                            Tone::Success,
+                        ),
                         Err(e) => self.toast(e, Tone::Caution),
                     }
                     self.vlc_now = crate::vlc::current();
@@ -954,7 +1280,11 @@ impl LauncherApp {
                         if let Some(exe) = exe {
                             let r = if app.kind == Kind::Extension {
                                 // the folder the browser loads, not the manifest
-                                std::process::Command::new(settings::explorer()).arg(exe.parent().unwrap_or(&exe)).spawn().map(|_| ()).map_err(|e| e.to_string())
+                                std::process::Command::new(settings::explorer())
+                                    .arg(exe.parent().unwrap_or(&exe))
+                                    .spawn()
+                                    .map(|_| ())
+                                    .map_err(|e| e.to_string())
                             } else {
                                 crate::jobs::open(&exe)
                             };
@@ -967,14 +1297,22 @@ impl LauncherApp {
                 Action::InstallPortable(id) => self.c.spawn(move |c| c.install_portable(id, false)),
                 Action::PickAndInstallPortable(id) => {
                     let start = self.c.settings.lock().unwrap().portable_for(id);
-                    let mut d = rfd::FileDialog::new().set_title(format!("{} – {}", tr("Where to save the portable version", "Kam uložit portable verzi"), id));
+                    let mut d = rfd::FileDialog::new().set_title(format!(
+                        "{} – {}",
+                        tr(
+                            "Where to save the portable version",
+                            "Kam uložit portable verzi"
+                        ),
+                        id
+                    ));
                     if start.is_dir() {
                         d = d.set_directory(start);
                     }
                     if let Some(dir) = d.pick_folder() {
                         // remembered for this app: the launcher finds and updates it there
                         let mut s = self.c.settings.lock().unwrap().clone();
-                        s.portable_dirs.insert(id.to_string(), dir.display().to_string());
+                        s.portable_dirs
+                            .insert(id.to_string(), dir.display().to_string());
                         if let Err(e) = s.save() {
                             self.toast(e, Tone::Critical);
                         }
@@ -985,12 +1323,18 @@ impl LauncherApp {
                 Action::RemovePortable(id) => self.c.spawn(move |c| c.remove_portable(id)),
                 Action::PickPortableDir => {
                     let start = self.c.settings.lock().unwrap().portable();
-                    let mut d = rfd::FileDialog::new().set_title(tr("Folder for portable versions", "Složka pro portable verze"));
+                    let mut d = rfd::FileDialog::new().set_title(tr(
+                        "Folder for portable versions",
+                        "Složka pro portable verze",
+                    ));
                     if start.is_dir() {
                         d = d.set_directory(start);
                     }
                     if let Some(dir) = d.pick_folder() {
-                        let s = Settings { portable_dir: dir.display().to_string(), ..self.c.settings.lock().unwrap().clone() };
+                        let s = Settings {
+                            portable_dir: dir.display().to_string(),
+                            ..self.c.settings.lock().unwrap().clone()
+                        };
                         if let Err(e) = s.save() {
                             self.toast(e, Tone::Critical);
                         }
@@ -1002,7 +1346,10 @@ impl LauncherApp {
                     }
                 }
                 Action::ClearPortableDir => {
-                    let s = Settings { portable_dir: String::new(), ..self.c.settings.lock().unwrap().clone() };
+                    let s = Settings {
+                        portable_dir: String::new(),
+                        ..self.c.settings.lock().unwrap().clone()
+                    };
                     if let Err(e) = s.save() {
                         self.toast(e, Tone::Critical);
                     }
@@ -1029,17 +1376,26 @@ impl LauncherApp {
                         let text = if self.c.settings.lock().unwrap().logging {
                             tr("Nothing has been logged yet.", "Zatím nic není zalogováno.")
                         } else {
-                            tr("There is no log – switch Logging on first.", "Log neexistuje – nejdřív zapni Logování.")
+                            tr(
+                                "There is no log – switch Logging on first.",
+                                "Log neexistuje – nejdřív zapni Logování.",
+                            )
                         };
                         self.toast(text, Tone::Caution);
-                    } else if let Err(e) = std::process::Command::new(settings::explorer()).arg(&log).spawn() {
+                    } else if let Err(e) = std::process::Command::new(settings::explorer())
+                        .arg(&log)
+                        .spawn()
+                    {
                         self.toast(e.to_string(), Tone::Critical);
                     }
                 }
                 Action::OpenSettingsFolder => {
                     let dir = settings::data_dir();
                     let _ = std::fs::create_dir_all(&dir);
-                    if let Err(e) = std::process::Command::new(settings::explorer()).arg(&dir).spawn() {
+                    if let Err(e) = std::process::Command::new(settings::explorer())
+                        .arg(&dir)
+                        .spawn()
+                    {
                         self.toast(e.to_string(), Tone::Critical);
                     }
                 }
@@ -1056,7 +1412,13 @@ impl LauncherApp {
                 }
                 Action::Autostart(on) => {
                     if !settings::set_autostart(on) {
-                        self.toast(tr("The start with Windows could not be fully set.", "Spouštění s Windows nešlo úplně nastavit."), Tone::Caution);
+                        self.toast(
+                            tr(
+                                "The start with Windows could not be fully set.",
+                                "Spouštění s Windows nešlo úplně nastavit.",
+                            ),
+                            Tone::Caution,
+                        );
                     }
                     self.autostart = settings::autostart();
                 }
@@ -1074,7 +1436,10 @@ impl LauncherApp {
 impl eframe::App for LauncherApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         // the display scaling, for the size of the VLC skin
-        crate::vlc::SYSTEM_SCALE.store((ui.ctx().pixels_per_point() * 100.0).round() as u32, std::sync::atomic::Ordering::Relaxed);
+        crate::vlc::SYSTEM_SCALE.store(
+            (ui.ctx().pixels_per_point() * 100.0).round() as u32,
+            std::sync::atomic::Ordering::Relaxed,
+        );
         let ctx = ui.ctx().clone();
         self.poll();
         // started hidden: eframe shows the window after its first frames, so it is hidden again then
@@ -1118,38 +1483,55 @@ impl eframe::App for LauncherApp {
         let bg = self.backdrop();
         let mut acts = Vec::new();
         egui::Panel::top("header")
-            .frame(egui::Frame::new().fill(bg).inner_margin(Margin { left: 28, right: 28, top: 14, bottom: 14 }))
+            .frame(egui::Frame::new().fill(bg).inner_margin(Margin {
+                left: 28,
+                right: 28,
+                top: 14,
+                bottom: 14,
+            }))
             .show_separator_line(false)
             .show(ui, |ui| self.header(ui, &st, &mut acts));
-        if let Some(t) = &self.toast {
-            let (text, tone) = (t.text.clone(), t.tone);
-            egui::Panel::bottom("toast")
-                .frame(egui::Frame::new().fill(bg).inner_margin(Margin { left: 28, right: 28, top: 6, bottom: 14 }))
-                .show_separator_line(false)
-                .show(ui, |ui| {
-                    if info_bar(ui, &self.p, tone, &text, Some(())) {
-                        acts.push(Action::DismissToast);
-                    }
-                });
+        if let Some(t) = &self.toast
+            && toast(ui.ctx(), &self.p, t.tone, &t.text, 20.0)
+        {
+            acts.push(Action::DismissToast);
         }
         let scroll = egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(bg).inner_margin(Margin { left: 28, right: 28, top: 0, bottom: 4 }))
+            .frame(egui::Frame::new().fill(bg).inner_margin(Margin {
+                left: 28,
+                right: 28,
+                top: 0,
+                bottom: 4,
+            }))
             .show(ui, |ui| {
-                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                    egui::Frame::new().inner_margin(Margin { left: 0, right: 8, top: 0, bottom: 12 }).show(ui, |ui| match self.page {
-                        Page::Apps => self.apps_page(ui, &st, &mut acts),
-                        Page::Notes(id) => self.notes_page(ui, id, &st, &mut acts),
-                        Page::Settings => {
-                            self.settings_page(ui, &mut acts);
-                            ui.add_space(14.0);
-                            self.about_page(ui, &mut acts);
-                        }
-                    });
-                })
+                egui::ScrollArea::vertical()
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        egui::Frame::new()
+                            .inner_margin(Margin {
+                                left: 0,
+                                right: 8,
+                                top: 0,
+                                bottom: 12,
+                            })
+                            .show(ui, |ui| match self.page {
+                                Page::Apps => self.apps_page(ui, &st, &mut acts),
+                                Page::Notes(id) => self.notes_page(ui, id, &st, &mut acts),
+                                Page::Settings => {
+                                    self.settings_page(ui, &mut acts);
+                                    ui.add_space(14.0);
+                                    self.about_page(ui, &mut acts);
+                                }
+                            });
+                    })
             })
             .inner;
         // the cards as they are, without a toast under them or the notes of a version unfolded
-        if self.hide_frames == 0 && self.page == Page::Apps && self.toast.is_none() && self.notes_open.is_empty() {
+        if self.hide_frames == 0
+            && self.page == Page::Apps
+            && self.toast.is_none()
+            && self.notes_open.is_empty()
+        {
             self.fit_height(&ctx, scroll.content_size.y - scroll.inner_rect.height());
         }
         self.act(acts);
@@ -1167,17 +1549,29 @@ fn phase_ui(ui: &mut egui::Ui, p: &Palette, phase: &Phase) {
     match phase {
         Phase::Download(f) => {
             if *f >= 0.0 {
-                ui.label(RichText::new(i18n::percent(format!("{:.0}", f * 100.0))).size(13.0).color(p.text2));
+                ui.label(
+                    RichText::new(i18n::percent(format!("{:.0}", f * 100.0)))
+                        .size(13.0)
+                        .color(p.text2),
+                );
                 ui.add_space(4.0);
                 progress(ui, p, *f, 120.0);
             } else {
                 ui.add(egui::Spinner::new().size(16.0).color(p.accent_text));
             }
-            ui.label(RichText::new(tr("Downloading", "Stahuji")).size(13.0).color(p.accent_text));
+            ui.label(
+                RichText::new(tr("Downloading", "Stahuji"))
+                    .size(13.0)
+                    .color(p.accent_text),
+            );
         }
         Phase::Install => {
             ui.add(egui::Spinner::new().size(16.0).color(p.accent_text));
-            ui.label(RichText::new(tr("Installing…", "Instaluji…")).size(13.0).color(p.accent_text));
+            ui.label(
+                RichText::new(tr("Installing…", "Instaluji…"))
+                    .size(13.0)
+                    .color(p.accent_text),
+            );
         }
     }
 }
@@ -1188,7 +1582,10 @@ fn name_of(id: &str) -> &'static str {
 
 /// "Checked just now / 5 min ago / 2 h ago".
 fn ago(t: SystemTime) -> String {
-    let s = SystemTime::now().duration_since(t).map(|d| d.as_secs()).unwrap_or(0);
+    let s = SystemTime::now()
+        .duration_since(t)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
     let amount = match s {
         0..60 => return tr("Checked just now", "Zkontrolováno právě teď").into(),
         60..3600 => format!("{} min", s / 60),
@@ -1200,7 +1597,11 @@ fn ago(t: SystemTime) -> String {
 /// The first line of an error, not too long.
 fn short(e: &str) -> String {
     let line = e.lines().next().unwrap_or("");
-    if line.chars().count() > 90 { format!("{}…", line.chars().take(90).collect::<String>()) } else { line.to_string() }
+    if line.chars().count() > 90 {
+        format!("{}…", line.chars().take(90).collect::<String>())
+    } else {
+        line.to_string()
+    }
 }
 
 /// Markdown of the release notes as plain text: no ** and `, links as their text.
@@ -1219,7 +1620,9 @@ fn plain(t: &str) -> String {
 
 /// The top and the bottom of the work area (without the taskbar) of the display the window is on, in pixels.
 fn work_area(hwnd: isize) -> Option<(f32, f32)> {
-    use windows_sys::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow};
+    use windows_sys::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
+    };
     if hwnd == 0 {
         return None;
     }
@@ -1232,7 +1635,8 @@ fn work_area(hwnd: isize) -> Option<(f32, f32)> {
         }
         let mut info: MONITORINFO = std::mem::zeroed();
         info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
-        (GetMonitorInfoW(monitor, &mut info) != 0).then_some((info.rcWork.top as f32, info.rcWork.bottom as f32))
+        (GetMonitorInfoW(monitor, &mut info) != 0)
+            .then_some((info.rcWork.top as f32, info.rcWork.bottom as f32))
     }
 }
 
@@ -1241,5 +1645,14 @@ fn shell_open(target: &str) {
     use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
     let (verb, t) = (crate::reg::wide("open"), crate::reg::wide(target));
     // SAFETY: both strings are NUL-ended and live until the call returns; the other pointers may be null by the API.
-    unsafe { ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), t.as_ptr(), std::ptr::null(), std::ptr::null(), SW_SHOWNORMAL) };
+    unsafe {
+        ShellExecuteW(
+            std::ptr::null_mut(),
+            verb.as_ptr(),
+            t.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            SW_SHOWNORMAL,
+        )
+    };
 }

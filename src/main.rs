@@ -61,7 +61,11 @@ fn main() -> eframe::Result {
     }
     settings::repair_autostart();
 
-    let icon = egui::IconData { rgba: include_bytes!("../assets/HeMiLauncher-64.rgba").to_vec(), width: 64, height: 64 };
+    let icon = egui::IconData {
+        rgba: include_bytes!("../assets/HeMiLauncher-64.rgba").to_vec(),
+        width: 64,
+        height: 64,
+    };
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("HeMi Launcher")
@@ -78,5 +82,9 @@ fn main() -> eframe::Result {
         centered: true,
         ..Default::default()
     };
-    eframe::run_native("HeMiLauncher", options, Box::new(move |cc| Ok(Box::new(app::LauncherApp::new(cc, hidden)))))
+    eframe::run_native(
+        "HeMiLauncher",
+        options,
+        Box::new(move |cc| Ok(Box::new(app::LauncherApp::new(cc, hidden)))),
+    )
 }

@@ -45,7 +45,9 @@ impl AppInfo {
     /// downloaded (`Kind::Tool`); not known yet (no release read) – as its kind says.
     pub fn kind_for(&self, release: Option<&crate::github::Release>) -> Kind {
         match release {
-            Some(r) if self.plain_exe && r.asset(&format!("{}-Setup.exe", self.id)).is_none() => Kind::Tool,
+            Some(r) if self.plain_exe && r.asset(&format!("{}-Setup.exe", self.id)).is_none() => {
+                Kind::Tool
+            }
             _ => self.kind,
         }
     }
@@ -57,7 +59,10 @@ pub const APPS: &[AppInfo] = &[
         name: "HeMiDock",
         exe: "HeMiDock.exe",
         kind: Kind::App,
-        line: ("A dock, Start menu, control center and window manager", "Dock, nabídka Start, ovládací centrum a správce oken"),
+        line: (
+            "A dock, Start menu, control center and window manager",
+            "Dock, nabídka Start, ovládací centrum a správce oken",
+        ),
         icon: include_bytes!("../assets/apps/hemidock.rgba"),
         plain_exe: false,
     },
@@ -66,7 +71,10 @@ pub const APPS: &[AppInfo] = &[
         name: "HeMiPix",
         exe: "HeMiPix.exe",
         kind: Kind::App,
-        line: ("Converts photo formats and makes photos smaller", "Převod formátů fotek a zmenšení jejich velikosti"),
+        line: (
+            "Converts photo formats and makes photos smaller",
+            "Převod formátů fotek a zmenšení jejich velikosti",
+        ),
         icon: include_bytes!("../assets/apps/hemipix.rgba"),
         plain_exe: false,
     },
@@ -75,7 +83,10 @@ pub const APPS: &[AppInfo] = &[
         name: "HeMiUnlocker",
         exe: "HeMiUnlocker.exe",
         kind: Kind::App,
-        line: ("Finds the program that holds a file – closes it, unlocks the file or takes ownership", "Zjistí, který program drží soubor – zavře ho, soubor odemkne nebo převezme vlastnictví"),
+        line: (
+            "Finds the program that holds a file – closes it, unlocks the file or takes ownership",
+            "Zjistí, který program drží soubor – zavře ho, soubor odemkne nebo převezme vlastnictví",
+        ),
         icon: include_bytes!("../assets/apps/hemiunlocker.rgba"),
         plain_exe: false,
     },
@@ -94,7 +105,10 @@ pub const APPS: &[AppInfo] = &[
         // what makes the folder an extension (checked like the exe of a portable app)
         exe: "manifest.json",
         kind: Kind::Extension,
-        line: ("A calmer YouTube: theater mode, dislikes, quality, codecs, no Shorts", "Klidnější YouTube: režim kina, dislajky, kvalita, kodeky, bez Shorts"),
+        line: (
+            "A calmer YouTube: theater mode, dislikes, quality, codecs, no Shorts",
+            "Klidnější YouTube: režim kina, dislajky, kvalita, kodeky, bez Shorts",
+        ),
         icon: include_bytes!("../assets/apps/hemitube.rgba"),
         plain_exe: false,
     },
@@ -103,7 +117,10 @@ pub const APPS: &[AppInfo] = &[
         name: "HeMi Dark",
         exe: "",
         kind: Kind::Files,
-        line: ("A modern dark skin for VLC with support for high DPI", "Moderní tmavý vzhled pro VLC s podporou vyššího DPI"),
+        line: (
+            "A modern dark skin for VLC with support for high DPI",
+            "Moderní tmavý vzhled pro VLC s podporou vyššího DPI",
+        ),
         icon: include_bytes!("../assets/apps/hemidark.rgba"),
         plain_exe: false,
     },
@@ -114,7 +131,10 @@ pub const APPS: &[AppInfo] = &[
         // an installer ("HeMiMizer-Setup.exe", entry "HeMiMizer_is1") and the portable "HeMiMizer.exe", x64 only; the
         // releases before the installer only downloaded (kind_for)
         kind: Kind::App,
-        line: ("Gets a fresh Windows ready: drivers, programs, settings – only what you tick", "Připraví čerstvé Windows: ovladače, programy, nastavení – jen to, co zaškrtneš"),
+        line: (
+            "Gets a fresh Windows ready: drivers, programs, settings – only what you tick",
+            "Připraví čerstvé Windows: ovladače, programy, nastavení – jen to, co zaškrtneš",
+        ),
         icon: include_bytes!("../assets/apps/hemimizer.rgba"),
         plain_exe: true,
     },
@@ -126,7 +146,10 @@ pub const LAUNCHER: AppInfo = AppInfo {
     name: "HeMi Launcher",
     exe: "HeMiLauncher.exe",
     kind: Kind::App,
-    line: ("Installs and updates the HeMi apps", "Instaluje a aktualizuje aplikace HeMi"),
+    line: (
+        "Installs and updates the HeMi apps",
+        "Instaluje a aktualizuje aplikace HeMi",
+    ),
     icon: include_bytes!("../assets/apps/hemilauncher.rgba"),
     plain_exe: false,
 };
@@ -152,22 +175,46 @@ pub fn installed(app: &AppInfo) -> Option<Installed> {
     if app.kind != Kind::App {
         return None;
     }
-    let key = format!(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{}_is1", app.id);
+    let key = format!(
+        r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{}_is1",
+        app.id
+    );
     for all_users in [false, true] {
-        let Some(version) = reg::read(all_users, &key, "DisplayVersion") else { continue };
-        let folder = PathBuf::from(reg::read(all_users, &key, "InstallLocation").unwrap_or_default().trim_end_matches('\\'));
+        let Some(version) = reg::read(all_users, &key, "DisplayVersion") else {
+            continue;
+        };
+        let folder = PathBuf::from(
+            reg::read(all_users, &key, "InstallLocation")
+                .unwrap_or_default()
+                .trim_end_matches('\\'),
+        );
         if !folder.join(app.exe).exists() {
             continue;
         }
         let uninstall = reg::read(all_users, &key, "UninstallString").unwrap_or_default();
-        return Some(Installed { version, folder, all_users, uninstall });
+        return Some(Installed {
+            version,
+            folder,
+            all_users,
+            uninstall,
+        });
     }
     None
 }
 
 /// "1.6.1" as numbers, for comparing versions.
 pub fn version_of(text: &str) -> Vec<u32> {
-    text.trim().trim_start_matches(['v', 'V']).split('.').map(|p| p.chars().take_while(char::is_ascii_digit).collect::<String>().parse().unwrap_or(0)).collect()
+    text.trim()
+        .trim_start_matches(['v', 'V'])
+        .split('.')
+        .map(|p| {
+            p.chars()
+                .take_while(char::is_ascii_digit)
+                .collect::<String>()
+                .parse()
+                .unwrap_or(0)
+        })
+        .collect()
 }
 
 /// `latest` is a newer version than `installed` ("1.4" and "1.4.0" are the same).
@@ -201,14 +248,26 @@ mod tests {
             notes: String::new(),
             date: String::new(),
             page: String::new(),
-            assets: names.iter().map(|n| (n.to_string(), format!("https://github.com/Hemal1k/x/{n}"))).collect(),
+            assets: names
+                .iter()
+                .map(|n| (n.to_string(), format!("https://github.com/Hemal1k/x/{n}")))
+                .collect(),
         };
         let mizer = APPS.iter().find(|a| a.id == "HeMiMizer").unwrap();
-        assert_eq!(mizer.kind_for(Some(&release(&["HeMiMizer.exe"]))), Kind::Tool);
-        assert_eq!(mizer.kind_for(Some(&release(&["HeMiMizer-Setup.exe", "HeMiMizer.exe"]))), Kind::App);
+        assert_eq!(
+            mizer.kind_for(Some(&release(&["HeMiMizer.exe"]))),
+            Kind::Tool
+        );
+        assert_eq!(
+            mizer.kind_for(Some(&release(&["HeMiMizer-Setup.exe", "HeMiMizer.exe"]))),
+            Kind::App
+        );
         assert_eq!(mizer.kind_for(None), Kind::App);
         let pad = APPS.iter().find(|a| a.id == "HeMiPad").unwrap();
-        assert_eq!(pad.kind_for(Some(&release(&["HeMiPad-Portable.exe"]))), Kind::App);
+        assert_eq!(
+            pad.kind_for(Some(&release(&["HeMiPad-Portable.exe"]))),
+            Kind::App
+        );
     }
 }
 
@@ -233,15 +292,26 @@ impl Portable {
 /// Where a browser extension is unpacked: its own folder in %AppData%\HeMi (`<base>\<Id>`) – not the folder of the
 /// portable versions (the user, 2026-11-23).
 pub fn extension_base() -> PathBuf {
-    std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_default().join("HeMi")
+    std::env::var_os("APPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_default()
+        .join("HeMi")
 }
 
 pub fn portable(app: &AppInfo, dir: &std::path::Path) -> Option<Portable> {
     let base = extension_base();
-    let dir = if app.kind == Kind::Extension { base.as_path() } else { dir };
+    let dir = if app.kind == Kind::Extension {
+        base.as_path()
+    } else {
+        dir
+    };
     // HeMi Dark: the skins in the folder of VLC
     if app.kind == Kind::Files {
-        return crate::vlc::installed().map(|version| Portable { version, folder: crate::vlc::folder(), single: false });
+        return crate::vlc::installed().map(|version| Portable {
+            version,
+            folder: crate::vlc::folder(),
+            single: false,
+        });
     }
     if app.kind != Kind::App && app.kind != Kind::Extension {
         return None;
@@ -250,12 +320,20 @@ pub fn portable(app: &AppInfo, dir: &std::path::Path) -> Option<Portable> {
     if let Ok(v) = std::fs::read_to_string(folder.join(PORTABLE_VERSION))
         && folder.join(app.exe).exists()
     {
-        return Some(Portable { version: v.trim().to_string(), folder, single: false });
+        return Some(Portable {
+            version: v.trim().to_string(),
+            folder,
+            single: false,
+        });
     }
     // a program of one file: the exe itself, its version from the exe (the HeMi apps all have it)
     let exe = dir.join(app.exe);
     if app.kind == Kind::App && exe.is_file() {
-        return file_version(&exe).map(|version| Portable { version, folder: dir.to_path_buf(), single: true });
+        return file_version(&exe).map(|version| Portable {
+            version,
+            folder: dir.to_path_buf(),
+            single: true,
+        });
     }
     None
 }
@@ -263,8 +341,14 @@ pub fn portable(app: &AppInfo, dir: &std::path::Path) -> Option<Portable> {
 /// The version an exe carries ("1.6.1" of its file version 1.6.1.0); None when it has none.
 pub fn file_version(exe: &std::path::Path) -> Option<String> {
     use std::os::windows::ffi::OsStrExt;
-    use windows_sys::Win32::Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VS_FIXEDFILEINFO, VerQueryValueW};
-    let wide: Vec<u16> = exe.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+    use windows_sys::Win32::Storage::FileSystem::{
+        GetFileVersionInfoSizeW, GetFileVersionInfoW, VS_FIXEDFILEINFO, VerQueryValueW,
+    };
+    let wide: Vec<u16> = exe
+        .as_os_str()
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
     // SAFETY: `wide` is NUL-ended; the buffer is as big as GetFileVersionInfoSizeW asked for; VerQueryValueW points `p`
     // into that buffer (alive while read) and gives its length, read only when it holds a whole VS_FIXEDFILEINFO.
     unsafe {
@@ -279,14 +363,22 @@ pub fn file_version(exe: &std::path::Path) -> Option<String> {
         let root: [u16; 2] = [b'\\' as u16, 0];
         let mut p: *mut core::ffi::c_void = std::ptr::null_mut();
         let mut len = 0u32;
-        if VerQueryValueW(buf.as_ptr().cast(), root.as_ptr(), &mut p, &mut len) == 0 || p.is_null() || (len as usize) < size_of::<VS_FIXEDFILEINFO>() {
+        if VerQueryValueW(buf.as_ptr().cast(), root.as_ptr(), &mut p, &mut len) == 0
+            || p.is_null()
+            || (len as usize) < size_of::<VS_FIXEDFILEINFO>()
+        {
             return None;
         }
         let fi = &*(p as *const VS_FIXEDFILEINFO);
         if fi.dwSignature != 0xFEEF_04BD {
             return None;
         }
-        Some(format!("{}.{}.{}", fi.dwFileVersionMS >> 16, fi.dwFileVersionMS & 0xFFFF, fi.dwFileVersionLS >> 16))
+        Some(format!(
+            "{}.{}.{}",
+            fi.dwFileVersionMS >> 16,
+            fi.dwFileVersionMS & 0xFFFF,
+            fi.dwFileVersionLS >> 16
+        ))
     }
 }
 
@@ -296,9 +388,11 @@ mod version_live {
     #[test]
     #[ignore]
     fn file_version_live() {
-        let base = std::path::PathBuf::from(std::env::var("LOCALAPPDATA").unwrap()).join(r"Programs\HeMi");
+        let base = std::path::PathBuf::from(std::env::var("APPDATA").unwrap()).join("HeMi");
         for e in std::fs::read_dir(base).unwrap().flatten() {
-            let exe = e.path().join(format!("{}.exe", e.file_name().to_string_lossy()));
+            let exe = e
+                .path()
+                .join(format!("{}.exe", e.file_name().to_string_lossy()));
             println!("{} → {:?}", exe.display(), super::file_version(&exe));
         }
     }

@@ -51,7 +51,11 @@ pub struct Ctx {
 
 impl Clone for Ctx {
     fn clone(&self) -> Self {
-        Ctx { state: self.state.clone(), settings: self.settings.clone(), egui: self.egui.clone() }
+        Ctx {
+            state: self.state.clone(),
+            settings: self.settings.clone(),
+            egui: self.egui.clone(),
+        }
     }
 }
 
@@ -69,7 +73,10 @@ impl Ctx {
     pub fn refresh_updates(&self) -> Vec<(&'static str, String)> {
         let releases: Releases = {
             let st = self.state.lock().unwrap();
-            st.releases.iter().map(|(id, r)| (*id, Ok(r.clone()))).collect()
+            st.releases
+                .iter()
+                .map(|(id, r)| (*id, Ok(r.clone())))
+                .collect()
         };
         let settings = self.settings.lock().unwrap().clone();
         let ups = jobs::updates(&releases, &settings);
@@ -88,7 +95,11 @@ impl Ctx {
             st.checking = true;
         }
         self.repaint();
-        crate::log::write(if by_user { "Check for updates (asked)" } else { "Check for updates (automatic)" });
+        crate::log::write(if by_user {
+            "Check for updates (asked)"
+        } else {
+            "Check for updates (automatic)"
+        });
         let all = jobs::check(by_user);
         let mut failed = None;
         {
@@ -113,7 +124,14 @@ impl Ctx {
         }
         let ups = self.refresh_updates();
         let list: Vec<String> = ups.iter().map(|(id, v)| format!("{id} {v}")).collect();
-        crate::log::write(format!("New versions: {}", if list.is_empty() { "none".to_string() } else { list.join(", ") }));
+        crate::log::write(format!(
+            "New versions: {}",
+            if list.is_empty() {
+                "none".to_string()
+            } else {
+                list.join(", ")
+            }
+        ));
         self.repaint();
         if by_user {
             return;
@@ -122,26 +140,48 @@ impl Ctx {
         // only versions not told about yet
         let new = {
             let mut st = self.state.lock().unwrap();
-            let new: Vec<_> = ups.iter().filter(|u| !st.told.contains(u)).cloned().collect();
+            let new: Vec<_> = ups
+                .iter()
+                .filter(|u| !st.told.contains(u))
+                .cloned()
+                .collect();
             st.told = ups.clone();
             new
         };
         if s.auto_install {
             // installed for all users: its update asks for administrator rights – never a question of Windows out of
             // nowhere; told about instead, installed by a click in the window
-            let for_all = |id: &str| jobs::find(id).and_then(catalog::installed).is_some_and(|i| i.all_users);
+            let for_all = |id: &str| {
+                jobs::find(id)
+                    .and_then(catalog::installed)
+                    .is_some_and(|i| i.all_users)
+            };
             // the apps first, the launcher last (it ends then)
-            for (id, _) in ups.iter().filter(|(id, _)| *id != LAUNCHER.id && !for_all(id)) {
+            for (id, _) in ups
+                .iter()
+                .filter(|(id, _)| *id != LAUNCHER.id && !for_all(id))
+            {
                 // installed by its installer: quietly with it; else the portable version
                 match jobs::find(id) {
-                    Some(app) if catalog::installed(app).is_none() => self.install_portable(id, true),
+                    Some(app) if catalog::installed(app).is_none() => {
+                        self.install_portable(id, true)
+                    }
                     _ => self.install(id, true),
                 }
             }
             let ask: Vec<_> = new.iter().filter(|(id, _)| for_all(id)).cloned().collect();
             if s.notify && !ask.is_empty() {
                 let (title, names) = new_versions(&ask);
-                crate::notify::toast(&title, &format!("{names} – {}", tr("open HeMi Launcher to install (needs administrator rights)", "nainstaluješ v HeMi Launcheru (potřebuje práva správce)")));
+                crate::notify::toast(
+                    &title,
+                    &format!(
+                        "{names} – {}",
+                        tr(
+                            "open HeMi Launcher to install (needs administrator rights)",
+                            "nainstaluješ v HeMi Launcheru (potřebuje práva správce)"
+                        )
+                    ),
+                );
             }
             if ups.iter().any(|(id, _)| *id == LAUNCHER.id && !for_all(id)) {
                 self.update_self(false);
@@ -179,7 +219,14 @@ impl Ctx {
         let progress = |f: f32| {
             let mut st = self.state.lock().unwrap();
             // the installer itself after the download
-            st.busy.insert(id, if f >= 1.0 { Phase::Install } else { Phase::Download(f) });
+            st.busy.insert(
+                id,
+                if f >= 1.0 {
+                    Phase::Install
+                } else {
+                    Phase::Download(f)
+                },
+            );
             drop(st);
             self.repaint();
         };
@@ -196,23 +243,49 @@ impl Ctx {
             catalog::Kind::Tool => "download",
             catalog::Kind::Files => "skins for VLC",
         };
-        crate::log::write(format!("{} {}: {how}{}", app.id, release.version, if quiet { ", in the background" } else { "" }));
+        crate::log::write(format!(
+            "{} {}: {how}{}",
+            app.id,
+            release.version,
+            if quiet { ", in the background" } else { "" }
+        ));
         let result = match kind {
-            catalog::Kind::App if portable => jobs::install_portable(app, &release, &dir, progress).map(|()| {
-                if had.is_some() {
-                    format!("{} {} {} {}", app.name, tr("updated to", "aktualizován na"), release.version, tr("(portable)", "(portable verze)"))
-                } else {
-                    let at = catalog::portable(app, &dir).map(|p| p.exe(app)).unwrap_or_else(|| dir.clone());
-                    format!("{} – {} {}", app.name, tr("portable version in", "portable verze v"), at.display())
-                }
-            }),
-            catalog::Kind::App => jobs::install(app, &release, before.as_ref(), progress).map(|()| {
-                if before.is_some() {
-                    format!("{} {} {}", app.name, tr("updated to", "aktualizován na"), release.version)
-                } else {
-                    format!("{} {}", app.name, tr("installed", "nainstalován"))
-                }
-            }),
+            catalog::Kind::App if portable => jobs::install_portable(app, &release, &dir, progress)
+                .map(|()| {
+                    if had.is_some() {
+                        format!(
+                            "{} {} {} {}",
+                            app.name,
+                            tr("updated to", "aktualizován na"),
+                            release.version,
+                            tr("(portable)", "(portable verze)")
+                        )
+                    } else {
+                        let at = catalog::portable(app, &dir)
+                            .map(|p| p.exe(app))
+                            .unwrap_or_else(|| dir.clone());
+                        format!(
+                            "{} – {} {}",
+                            app.name,
+                            tr("portable version in", "portable verze v"),
+                            at.display()
+                        )
+                    }
+                }),
+            catalog::Kind::App => {
+                jobs::install(app, &release, before.as_ref(), progress).map(|()| {
+                    if before.is_some() {
+                        format!(
+                            "{} {} {}",
+                            app.name,
+                            tr("updated to", "aktualizován na"),
+                            release.version
+                        )
+                    } else {
+                        format!("{} {}", app.name, tr("installed", "nainstalován"))
+                    }
+                })
+            }
             // the extension into its own folder in %AppData%\HeMi (not the folder of the portable versions): the
             // browser loads it once (Load unpacked) and reloads it after an update
             catalog::Kind::Extension => {
@@ -220,13 +293,32 @@ impl Ctx {
                 jobs::install_portable(app, &release, &d, progress).map(|()| {
                     let folder = d.join(app.id);
                     if had.is_some() {
-                        format!("{} {} {} – {}", app.name, tr("updated to", "aktualizován na"), release.version, tr("reload it in the browser (Extensions → ⟳)", "v prohlížeči ho obnov (Rozšíření → ⟳)"))
+                        format!(
+                            "{} {} {} – {}",
+                            app.name,
+                            tr("updated to", "aktualizován na"),
+                            release.version,
+                            tr(
+                                "reload it in the browser (Extensions → ⟳)",
+                                "v prohlížeči ho obnov (Rozšíření → ⟳)"
+                            )
+                        )
                     } else {
-                        format!("{} – {} {} – {}", app.name, tr("unpacked in", "rozbalen v"), folder.display(), tr("now click Add to browser", "teď klikni na Přidat do prohlížeče"))
+                        format!(
+                            "{} – {} {} – {}",
+                            app.name,
+                            tr("unpacked in", "rozbalen v"),
+                            folder.display(),
+                            tr(
+                                "now click Add to browser",
+                                "teď klikni na Přidat do prohlížeče"
+                            )
+                        )
                     }
                 })
             }
-            catalog::Kind::Tool => jobs::download_tool(app, &release, progress).map(|f| format!("{} – {}", app.name, f.display())),
+            catalog::Kind::Tool => jobs::download_tool(app, &release, progress)
+                .map(|f| format!("{} – {}", app.name, f.display())),
             catalog::Kind::Files => jobs::install_vlc_skins(app, &release, progress),
         };
         self.state.lock().unwrap().busy.remove(id);
@@ -259,7 +351,11 @@ impl Ctx {
         // HeMi Dark: VLC back to its normal interface, the skins removed
         if app.kind == catalog::Kind::Files {
             let r = crate::vlc::remove();
-            crate::log::write(format!("{id}: remove from VLC – {}", r.as_ref().map_or_else(|e| format!("failed – {e}"), |()| "done".into())));
+            crate::log::write(format!(
+                "{id}: remove from VLC – {}",
+                r.as_ref()
+                    .map_or_else(|e| format!("failed – {e}"), |()| "done".into())
+            ));
             if let Err(e) = r {
                 self.message(format!("{}: {e}", app.name), false);
             }
@@ -267,9 +363,17 @@ impl Ctx {
             self.repaint();
             return;
         }
-        let dir = if app.kind == catalog::Kind::Extension { catalog::extension_base() } else { self.settings.lock().unwrap().portable_for(id) };
+        let dir = if app.kind == catalog::Kind::Extension {
+            catalog::extension_base()
+        } else {
+            self.settings.lock().unwrap().portable_for(id)
+        };
         let r = jobs::remove_portable(app, &dir);
-        crate::log::write(format!("{id}: remove the portable version – {}", r.as_ref().map_or_else(|e| format!("failed – {e}"), |()| "done".into())));
+        crate::log::write(format!(
+            "{id}: remove the portable version – {}",
+            r.as_ref()
+                .map_or_else(|e| format!("failed – {e}"), |()| "done".into())
+        ));
         if let Err(e) = r {
             self.message(format!("{}: {e}", app.name), false);
         }
@@ -279,12 +383,18 @@ impl Ctx {
 
     pub fn uninstall(&self, id: &'static str) {
         let Some(app) = jobs::find(id) else { return };
-        let Some(i) = catalog::installed(app) else { return };
+        let Some(i) = catalog::installed(app) else {
+            return;
+        };
         self.state.lock().unwrap().busy.insert(id, Phase::Install);
         self.repaint();
         crate::log::write(format!("{id} {}: uninstall", i.version));
         let r = jobs::uninstall(&i);
-        crate::log::write(format!("{id}: uninstall – {}", r.as_ref().map_or_else(|e| format!("failed – {e}"), |()| "done or declined".into())));
+        crate::log::write(format!(
+            "{id}: uninstall – {}",
+            r.as_ref()
+                .map_or_else(|e| format!("failed – {e}"), |()| "done or declined".into())
+        ));
         self.state.lock().unwrap().busy.remove(id);
         if let Err(e) = r {
             self.message(format!("{}: {e}", app.name), false);
@@ -296,16 +406,43 @@ impl Ctx {
     /// The new version of the launcher; this one ends when it is on the way. `show`: clicked in the window – the new
     /// one opens its window too.
     pub fn update_self(&self, show: bool) {
-        let release = self.state.lock().unwrap().releases.get(LAUNCHER.id).cloned();
+        let release = self
+            .state
+            .lock()
+            .unwrap()
+            .releases
+            .get(LAUNCHER.id)
+            .cloned();
         let Some(release) = release else { return };
-        self.state.lock().unwrap().busy.insert(LAUNCHER.id, Phase::Download(0.0));
+        self.state
+            .lock()
+            .unwrap()
+            .busy
+            .insert(LAUNCHER.id, Phase::Download(0.0));
         self.repaint();
-        crate::log::write(format!("HeMiLauncher {} → {}: update itself", env!("CARGO_PKG_VERSION"), release.version));
+        crate::log::write(format!(
+            "HeMiLauncher {} → {}: update itself",
+            env!("CARGO_PKG_VERSION"),
+            release.version
+        ));
         let r = jobs::update_self(&release, show, |f| {
-            self.state.lock().unwrap().busy.insert(LAUNCHER.id, if f >= 1.0 { Phase::Install } else { Phase::Download(f) });
+            self.state.lock().unwrap().busy.insert(
+                LAUNCHER.id,
+                if f >= 1.0 {
+                    Phase::Install
+                } else {
+                    Phase::Download(f)
+                },
+            );
             self.repaint();
         });
-        crate::log::write(format!("HeMiLauncher: update itself – {}", r.as_ref().map_or_else(|e| format!("failed – {e}"), |()| "started, this one ends".into())));
+        crate::log::write(format!(
+            "HeMiLauncher: update itself – {}",
+            r.as_ref().map_or_else(
+                |e| format!("failed – {e}"),
+                |()| "started, this one ends".into()
+            )
+        ));
         let mut st = self.state.lock().unwrap();
         st.busy.remove(LAUNCHER.id);
         match r {
@@ -333,12 +470,24 @@ impl Ctx {
 
 /// A notification of new versions: its title ("A new version" / "3 new versions") and the names of the apps.
 fn new_versions(ups: &[(&'static str, String)]) -> (String, String) {
-    let names: Vec<&str> = ups.iter().filter_map(|(id, _)| jobs::find(id)).map(|a| a.name).collect();
+    let names: Vec<&str> = ups
+        .iter()
+        .filter_map(|(id, _)| jobs::find(id))
+        .map(|a| a.name)
+        .collect();
     let n = ups.len();
     let title = if n == 1 {
         tr("A new version", "Nová verze").to_string()
     } else {
-        format!("{n} {}", plural(n, "", tr("new versions", "nové verze"), tr("new versions", "nových verzí")))
+        format!(
+            "{n} {}",
+            plural(
+                n,
+                "",
+                tr("new versions", "nové verze"),
+                tr("new versions", "nových verzí")
+            )
+        )
     };
     (title, names.join(", "))
 }
@@ -347,7 +496,15 @@ fn new_versions(ups: &[(&'static str, String)]) -> (String, String) {
 pub fn tip(updates: usize) -> String {
     match updates {
         0 => "HeMi Launcher".into(),
-        n => format!("HeMi Launcher – {n} {}", plural(n, tr("update", "aktualizace"), tr("updates", "aktualizace"), tr("updates", "aktualizací"))),
+        n => format!(
+            "HeMi Launcher – {n} {}",
+            plural(
+                n,
+                tr("update", "aktualizace"),
+                tr("updates", "aktualizace"),
+                tr("updates", "aktualizací")
+            )
+        ),
     }
 }
 
@@ -359,9 +516,13 @@ pub fn start(c: Ctx, now: Receiver<()>) {
         let mut last: Option<Instant> = None;
         loop {
             // how often: from the settings each time, so that a new choice counts at once (awake at least every minute)
-            let every = Duration::from_secs(u64::from(c.settings.lock().unwrap().check_hours.max(1)) * 60 * 60);
+            let every = Duration::from_secs(
+                u64::from(c.settings.lock().unwrap().check_hours.max(1)) * 60 * 60,
+            );
             let due = last.map_or(started + Duration::from_secs(5), |l| l + every);
-            let wait = due.saturating_duration_since(Instant::now()).min(Duration::from_secs(60));
+            let wait = due
+                .saturating_duration_since(Instant::now())
+                .min(Duration::from_secs(60));
             match now.recv_timeout(wait) {
                 Ok(()) => {
                     c.check(true);

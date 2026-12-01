@@ -15,7 +15,10 @@ pub type Releases = Vec<(&'static str, Result<Release, String>)>;
 
 /// The latest releases of every app and of the launcher.
 pub fn check(by_user: bool) -> Releases {
-    APPS.iter().chain(std::iter::once(&LAUNCHER)).map(|a| (a.id, github::latest(a.id, by_user))).collect()
+    APPS.iter()
+        .chain(std::iter::once(&LAUNCHER))
+        .map(|a| (a.id, github::latest(a.id, by_user)))
+        .collect()
 }
 
 /// The version of an app on this PC: installed, else portable (in its folder of `settings`).
@@ -23,11 +26,16 @@ pub fn current(app: &AppInfo, settings: &crate::settings::Settings) -> Option<St
     if app.id == LAUNCHER.id {
         return Some(env!("CARGO_PKG_VERSION").to_string());
     }
-    catalog::installed(app).map(|i| i.version).or_else(|| catalog::portable(app, &settings.portable_for(app.id)).map(|p| p.version))
+    catalog::installed(app)
+        .map(|i| i.version)
+        .or_else(|| catalog::portable(app, &settings.portable_for(app.id)).map(|p| p.version))
 }
 
 /// The apps on this PC that have a newer version (the launcher too).
-pub fn updates(releases: &Releases, settings: &crate::settings::Settings) -> Vec<(&'static str, String)> {
+pub fn updates(
+    releases: &Releases,
+    settings: &crate::settings::Settings,
+) -> Vec<(&'static str, String)> {
     let mut out = Vec::new();
     for (id, r) in releases {
         let Ok(r) = r else { continue };
@@ -42,26 +50,35 @@ pub fn updates(releases: &Releases, settings: &crate::settings::Settings) -> Vec
 }
 
 pub fn find(id: &str) -> Option<&'static AppInfo> {
-    APPS.iter().chain(std::iter::once(&LAUNCHER)).find(|a| a.id == id)
+    APPS.iter()
+        .chain(std::iter::once(&LAUNCHER))
+        .find(|a| a.id == id)
 }
 
 /// The downloads before they run: the launcher's own folder, not %TEMP% (programs run from %TEMP% look like droppers to
 /// Defender – Behavior:Win32/Execution.A!ml, 2026-11-23).
 fn temp() -> PathBuf {
-    std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir).join("HeMi").join("HeMiLauncher").join("downloads")
+    crate::settings::data_dir().join("downloads")
 }
 
 /// A zip unpacked into `into` (inside the launcher – no tar.exe in the background).
 pub fn unzip(file: &Path, into: &Path) -> bool {
-    let Ok(f) = std::fs::File::open(file) else { return false };
-    let Ok(mut z) = zip::ZipArchive::new(f) else { return false };
+    let Ok(f) = std::fs::File::open(file) else {
+        return false;
+    };
+    let Ok(mut z) = zip::ZipArchive::new(f) else {
+        return false;
+    };
     unpack_entries(&mut z, into).is_ok()
 }
 
 /// The entries one by one instead of `ZipArchive::extract` (RUSTSEC-2026-0368 / 0429: its symbolic links could point out
 /// of the folder, and a link with a huge declared size ended the process): only files and folders, only inside `into`
 /// (`enclosed_name`), no links, at most 1 GB unpacked in all.
-fn unpack_entries<R: std::io::Read + std::io::Seek>(z: &mut zip::ZipArchive<R>, into: &Path) -> std::io::Result<()> {
+fn unpack_entries<R: std::io::Read + std::io::Seek>(
+    z: &mut zip::ZipArchive<R>,
+    into: &Path,
+) -> std::io::Result<()> {
     const LIMIT: u64 = 1 << 30;
     let mut total = 0u64;
     for i in 0..z.len() {
@@ -69,7 +86,9 @@ fn unpack_entries<R: std::io::Read + std::io::Seek>(z: &mut zip::ZipArchive<R>, 
         if entry.is_symlink() {
             continue;
         }
-        let Some(rel) = entry.enclosed_name() else { continue };
+        let Some(rel) = entry.enclosed_name() else {
+            continue;
+        };
         let out = into.join(rel);
         if entry.is_dir() {
             std::fs::create_dir_all(&out)?;
@@ -112,7 +131,10 @@ mod unzip_tests {
         }
         let out = dir.join("out");
         assert!(super::unzip(&zip_file, &out));
-        assert_eq!(std::fs::read_to_string(out.join("folder").join("a.txt")).unwrap(), "hello");
+        assert_eq!(
+            std::fs::read_to_string(out.join("folder").join("a.txt")).unwrap(),
+            "hello"
+        );
         assert!(!dir.join("escape.txt").exists());
         assert!(!out.join("link").exists());
         let _ = std::fs::remove_dir_all(&dir);
@@ -121,8 +143,21 @@ mod unzip_tests {
 
 /// Downloads a file of the release into `to`, checked against SHA256SUMS.txt of the release (read first). The open file
 /// returned keeps it unchanged until it is dropped – keep it while the file is used.
-fn fetch(release: &Release, name: &str, to: &Path, progress: impl FnMut(f32)) -> Result<std::fs::File, String> {
-    let url = release.asset(name).ok_or_else(|| format!("{name}: {}", crate::i18n::tr("not in the release", "ve vydání chybí")))?.to_string();
+fn fetch(
+    release: &Release,
+    name: &str,
+    to: &Path,
+    progress: impl FnMut(f32),
+) -> Result<std::fs::File, String> {
+    let url = release
+        .asset(name)
+        .ok_or_else(|| {
+            format!(
+                "{name}: {}",
+                crate::i18n::tr("not in the release", "ve vydání chybí")
+            )
+        })?
+        .to_string();
     let want = github::checksum(release, name)?;
     github::download(&url, to, name, &want, progress)
 }
@@ -136,9 +171,24 @@ fn installer_result(code: Option<i32>, new: bool) -> Result<(), String> {
         // new installation shows itself; 2: cancelled in the wizard, 5: cancelled while installing
         Some(1) if new => Err(CANCELLED.into()),
         Some(2) | Some(5) => Err(CANCELLED.into()),
-        Some(8) => Err(tr("The installer needs Windows to restart first – restart and try again.", "Instalátor potřebuje nejdřív restartovat Windows – restartuj a zkus to znovu.").into()),
-        Some(7) => Err(tr("The installer could not prepare the installation (is the app still running?).", "Instalátor nemohl připravit instalaci (neběží ještě aplikace?).").into()),
-        c => Err(format!("{} {}", tr("The installer ended with code", "Instalátor skončil s kódem"), c.unwrap_or(-1))),
+        Some(8) => Err(tr(
+            "The installer needs Windows to restart first – restart and try again.",
+            "Instalátor potřebuje nejdřív restartovat Windows – restartuj a zkus to znovu.",
+        )
+        .into()),
+        Some(7) => Err(tr(
+            "The installer could not prepare the installation (is the app still running?).",
+            "Instalátor nemohl připravit instalaci (neběží ještě aplikace?).",
+        )
+        .into()),
+        c => Err(format!(
+            "{} {}",
+            tr(
+                "The installer ended with code",
+                "Instalátor skončil s kódem"
+            ),
+            c.unwrap_or(-1)
+        )),
     }
 }
 
@@ -159,7 +209,12 @@ mod installer_tests {
 }
 
 /// Downloads the installer of the app and runs it: with its pages (a new installation), or quietly (an update).
-pub fn install(app: &AppInfo, release: &Release, installed: Option<&Installed>, progress: impl FnMut(f32)) -> Result<(), String> {
+pub fn install(
+    app: &AppInfo,
+    release: &Release,
+    installed: Option<&Installed>,
+    progress: impl FnMut(f32),
+) -> Result<(), String> {
     let name = format!("{}-Setup.exe", app.id);
     let file = temp().join(&name);
     let lock = fetch(release, &name, &file, progress)?;
@@ -167,9 +222,27 @@ pub fn install(app: &AppInfo, release: &Release, installed: Option<&Installed>, 
     // the launcher keeps the app up to date: its installer does not ask about updates (HeMiDock); others ignore it
     cmd.arg("/LAUNCHER");
     if let Some(i) = installed {
-        cmd.args(["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/UPDATE", if i.all_users { "/ALLUSERS" } else { "/CURRENTUSER" }]);
+        cmd.args([
+            "/VERYSILENT",
+            "/SUPPRESSMSGBOXES",
+            "/NORESTART",
+            "/UPDATE",
+            if i.all_users {
+                "/ALLUSERS"
+            } else {
+                "/CURRENTUSER"
+            },
+        ]);
     }
-    let status = cmd.status().map_err(|e| format!("{} ({e})", crate::i18n::tr("The installer could not be started", "Instalátor nešlo spustit")));
+    let status = cmd.status().map_err(|e| {
+        format!(
+            "{} ({e})",
+            crate::i18n::tr(
+                "The installer could not be started",
+                "Instalátor nešlo spustit"
+            )
+        )
+    });
     drop(lock);
     // cleaning up: the downloaded installer (downloaded again next time)
     let _ = std::fs::remove_file(&file);
@@ -190,7 +263,14 @@ fn portable_asset(app: &AppInfo, release: &Release) -> String {
     }
     let arm = cfg!(target_arch = "aarch64");
     for ext in ["exe", "zip"] {
-        let names = if arm { vec![format!("{}-Portable-arm64.{ext}", app.id), format!("{}-Portable.{ext}", app.id)] } else { vec![format!("{}-Portable.{ext}", app.id)] };
+        let names = if arm {
+            vec![
+                format!("{}-Portable-arm64.{ext}", app.id),
+                format!("{}-Portable.{ext}", app.id),
+            ]
+        } else {
+            vec![format!("{}-Portable.{ext}", app.id)]
+        };
         if let Some(n) = names.into_iter().find(|n| release.asset(n).is_some()) {
             return n;
         }
@@ -200,7 +280,10 @@ fn portable_asset(app: &AppInfo, release: &Release) -> String {
 
 /// The downloaded portable version into the empty folder `into`: the exe copied under the name of the app, a zip unpacked.
 fn unpack_portable(app: &AppInfo, file: &Path, into: &Path) -> bool {
-    if file.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe")) {
+    if file
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("exe"))
+    {
         return std::fs::copy(file, into.join(app.exe)).is_ok();
     }
     unzip(file, into)
@@ -208,22 +291,36 @@ fn unpack_portable(app: &AppInfo, file: &Path, into: &Path) -> bool {
 
 /// The portable version into `dir\<Id>`: unpacked next to it first, then swapped with the old one (which must not be
 /// running); the version goes to a small file in the folder.
-pub fn install_portable(app: &AppInfo, release: &Release, dir: &Path, progress: impl FnMut(f32)) -> Result<(), String> {
+pub fn install_portable(
+    app: &AppInfo,
+    release: &Release,
+    dir: &Path,
+    progress: impl FnMut(f32),
+) -> Result<(), String> {
     let tr = crate::i18n::tr;
     let target = dir.join(app.id);
     let new = dir.join(format!("{}.new", app.id));
     let old = dir.join(format!("{}.old", app.id));
     // a folder of that name the launcher did not make (no version file – e.g. unpacked by hand) is never replaced
-    if let Some(f) = [&target, &new, &old].into_iter().find(|f| f.exists() && !f.join(catalog::PORTABLE_VERSION).exists()) {
+    if let Some(f) = [&target, &new, &old]
+        .into_iter()
+        .find(|f| f.exists() && !f.join(catalog::PORTABLE_VERSION).exists())
+    {
         return Err(format!(
             "{}: {}",
             f.display(),
-            tr("the folder already exists and was not made by HeMi Launcher – move or rename it first", "složka už existuje a nevytvořil ji HeMi Launcher – nejdřív ji přesuň nebo přejmenuj")
+            tr(
+                "the folder already exists and was not made by HeMi Launcher – move or rename it first",
+                "složka už existuje a nevytvořil ji HeMi Launcher – nejdřív ji přesuň nebo přejmenuj"
+            )
         ));
     }
     let name = portable_asset(app, release);
     // a program of one file: only the exe, right in the folder – unless it is kept in its own folder from before
-    if app.kind == catalog::Kind::App && name.ends_with(".exe") && !target.join(catalog::PORTABLE_VERSION).exists() {
+    if app.kind == catalog::Kind::App
+        && name.ends_with(".exe")
+        && !target.join(catalog::PORTABLE_VERSION).exists()
+    {
         return install_single(app, release, &name, dir, progress);
     }
     let zip = temp().join(&name);
@@ -239,18 +336,31 @@ pub fn install_portable(app: &AppInfo, release: &Release, dir: &Path, progress: 
     let root = if new.join(app.exe).exists() {
         Some(new.clone())
     } else {
-        std::fs::read_dir(&new).ok().and_then(|r| r.flatten().map(|e| e.path()).find(|p| p.join(app.exe).exists()))
+        std::fs::read_dir(&new).ok().and_then(|r| {
+            r.flatten()
+                .map(|e| e.path())
+                .find(|p| p.join(app.exe).exists())
+        })
     };
     let Some(root) = root.filter(|_| ok) else {
         let _ = std::fs::remove_dir_all(&new);
-        return Err(tr("The portable version could not be unpacked.", "Portable verzi nešlo rozbalit.").into());
+        return Err(tr(
+            "The portable version could not be unpacked.",
+            "Portable verzi nešlo rozbalit.",
+        )
+        .into());
     };
-    std::fs::write(root.join(catalog::PORTABLE_VERSION), &release.version).map_err(|e| e.to_string())?;
+    std::fs::write(root.join(catalog::PORTABLE_VERSION), &release.version)
+        .map_err(|e| e.to_string())?;
     if target.exists() {
         let _ = std::fs::remove_dir_all(&old);
         if std::fs::rename(&target, &old).is_err() {
             let _ = std::fs::remove_dir_all(&new);
-            return Err(format!("{} – {}", app.name, tr("close it first, it is running", "nejdřív ji zavři, běží")));
+            return Err(format!(
+                "{} – {}",
+                app.name,
+                tr("close it first, it is running", "nejdřív ji zavři, běží")
+            ));
         }
     }
     if let Err(e) = std::fs::rename(&root, &target) {
@@ -265,17 +375,34 @@ pub fn install_portable(app: &AppInfo, release: &Release, dir: &Path, progress: 
 
 /// A program of one file as `dir\<App>.exe`: downloaded, copied next to it as `.new`, then swapped with the old one
 /// (which must not be running). Never over an exe of that name without a version (not a HeMi app).
-fn install_single(app: &AppInfo, release: &Release, name: &str, dir: &Path, progress: impl FnMut(f32)) -> Result<(), String> {
+fn install_single(
+    app: &AppInfo,
+    release: &Release,
+    name: &str,
+    dir: &Path,
+    progress: impl FnMut(f32),
+) -> Result<(), String> {
     let tr = crate::i18n::tr;
     let dest = dir.join(app.exe);
     let new = dir.join(format!("{}.new", app.exe));
     let old = dir.join(format!("{}.old", app.exe));
     if dest.exists() && catalog::file_version(&dest).is_none() {
-        return Err(format!("{}: {}", dest.display(), tr("a file of that name is already there – move or rename it first", "soubor toho jména tam už je – nejdřív ho přesuň nebo přejmenuj")));
+        return Err(format!(
+            "{}: {}",
+            dest.display(),
+            tr(
+                "a file of that name is already there – move or rename it first",
+                "soubor toho jména tam už je – nejdřív ho přesuň nebo přejmenuj"
+            )
+        ));
     }
     // running: Windows lets a running exe be renamed but not written – asked before downloading
     if dest.exists() && std::fs::OpenOptions::new().write(true).open(&dest).is_err() {
-        return Err(format!("{} – {}", app.name, tr("close it first, it is running", "nejdřív ji zavři, běží")));
+        return Err(format!(
+            "{} – {}",
+            app.name,
+            tr("close it first, it is running", "nejdřív ji zavři, běží")
+        ));
     }
     let file = temp().join(name);
     let lock = fetch(release, name, &file, progress)?;
@@ -289,7 +416,11 @@ fn install_single(app: &AppInfo, release: &Release, name: &str, dir: &Path, prog
         let _ = std::fs::remove_file(&old);
         if std::fs::rename(&dest, &old).is_err() {
             let _ = std::fs::remove_file(&new);
-            return Err(format!("{} – {}", app.name, tr("close it first, it is running", "nejdřív ji zavři, běží")));
+            return Err(format!(
+                "{} – {}",
+                app.name,
+                tr("close it first, it is running", "nejdřív ji zavři, běží")
+            ));
         }
     }
     if let Err(e) = std::fs::rename(&new, &dest) {
@@ -306,17 +437,37 @@ pub fn remove_portable(app: &AppInfo, dir: &Path) -> Result<(), String> {
     let folder = dir.join(app.id);
     let exe = dir.join(app.exe);
     if !folder.join(catalog::PORTABLE_VERSION).exists() && catalog::file_version(&exe).is_some() {
-        return std::fs::remove_file(&exe).map_err(|_| format!("{} – {}", app.name, crate::i18n::tr("close it first, it is running", "nejdřív ji zavři, běží")));
+        return std::fs::remove_file(&exe).map_err(|_| {
+            format!(
+                "{} – {}",
+                app.name,
+                crate::i18n::tr("close it first, it is running", "nejdřív ji zavři, běží")
+            )
+        });
     }
     if !folder.join(catalog::PORTABLE_VERSION).exists() {
-        return Err(crate::i18n::tr("The folder was not made by HeMi Launcher.", "Složku nevytvořil HeMi Launcher.").into());
+        return Err(crate::i18n::tr(
+            "The folder was not made by HeMi Launcher.",
+            "Složku nevytvořil HeMi Launcher.",
+        )
+        .into());
     }
-    std::fs::remove_dir_all(&folder).map_err(|_| format!("{} – {}", app.name, crate::i18n::tr("close it first, it is running", "nejdřív ji zavři, běží")))
+    std::fs::remove_dir_all(&folder).map_err(|_| {
+        format!(
+            "{} – {}",
+            app.name,
+            crate::i18n::tr("close it first, it is running", "nejdřív ji zavři, běží")
+        )
+    })
 }
 
 /// HeMi Dark into VLC: the skins unpacked into its skins folder and one set – the one chosen before, else blue in the
 /// size of the display scaling. With VLC running the skins are unpacked only (it would write its old settings back).
-pub fn install_vlc_skins(app: &AppInfo, release: &Release, progress: impl FnMut(f32)) -> Result<String, String> {
+pub fn install_vlc_skins(
+    app: &AppInfo,
+    release: &Release,
+    progress: impl FnMut(f32),
+) -> Result<String, String> {
     let tr = crate::i18n::tr;
     let name = format!("{}-Skins.zip", app.id);
     let zip = temp().join(&name);
@@ -333,20 +484,40 @@ pub fn install_vlc_skins(app: &AppInfo, release: &Release, progress: impl FnMut(
         _ => ("blue".to_string(), crate::vlc::size_for_screen(&sizes)),
     };
     Ok(match crate::vlc::apply(&colour, size) {
-        Ok(()) => format!("{} {} – {}", app.name, release.version, tr("set in VLC, start VLC", "nastaveno ve VLC, spusť VLC")),
-        Err(e) => format!("{} {} – {}. {e}", app.name, release.version, tr("unpacked", "rozbaleno")),
+        Ok(()) => format!(
+            "{} {} – {}",
+            app.name,
+            release.version,
+            tr("set in VLC, start VLC", "nastaveno ve VLC, spusť VLC")
+        ),
+        Err(e) => format!(
+            "{} {} – {}. {e}",
+            app.name,
+            release.version,
+            tr("unpacked", "rozbaleno")
+        ),
     })
 }
 
 /// A program without an installer (HeMiMizer before its installer): the exe for this processor into the Downloads folder.
-pub fn download_tool(app: &AppInfo, release: &Release, progress: impl FnMut(f32)) -> Result<PathBuf, String> {
+pub fn download_tool(
+    app: &AppInfo,
+    release: &Release,
+    progress: impl FnMut(f32),
+) -> Result<PathBuf, String> {
     // the ARM64 exe when the release has one (HeMiMizer is x64 only – Windows on ARM runs it emulated)
     let arm = format!("{}-arm64.exe", app.id);
-    let asset = if std::env::consts::ARCH == "aarch64" && release.asset(&arm).is_some() { arm } else { format!("{}.exe", app.id) };
+    let asset = if std::env::consts::ARCH == "aarch64" && release.asset(&arm).is_some() {
+        arm
+    } else {
+        format!("{}.exe", app.id)
+    };
     let file = crate::settings::downloads().join(format!("{}.exe", app.id));
     fetch(release, &asset, &file, progress)?;
     // only a help: the message names the file too
-    let _ = Command::new(crate::settings::explorer()).arg(format!("/select,{}", file.display())).spawn();
+    let _ = Command::new(crate::settings::explorer())
+        .arg(format!("/select,{}", file.display()))
+        .spawn();
     Ok(file)
 }
 
@@ -361,14 +532,18 @@ fn split_command(s: &str) -> (String, Vec<String>) {
             None => (s, ""),
         },
     };
-    (exe.trim().to_string(), rest.split_whitespace().map(String::from).collect())
+    (
+        exe.trim().to_string(),
+        rest.split_whitespace().map(String::from).collect(),
+    )
 }
 
 #[cfg(test)]
 mod uninstall_tests {
     #[test]
     fn splits_the_uninstall_string() {
-        let (e, a) = super::split_command(r#""C:\Program Files\HeMi\HeMiPad\unins000.exe" /SILENT"#);
+        let (e, a) =
+            super::split_command(r#""C:\Program Files\HeMi\HeMiPad\unins000.exe" /SILENT"#);
         assert_eq!(e, r"C:\Program Files\HeMi\HeMiPad\unins000.exe");
         assert_eq!(a, vec!["/SILENT"]);
         let (e, a) = super::split_command(r"C:\Program Files\HeMi\unins000.exe");
@@ -384,11 +559,26 @@ pub fn uninstall(i: &Installed) -> Result<(), String> {
     if exe.is_empty() {
         return Err(tr("No uninstaller found.", "Odinstalátor nebyl nalezen.").into());
     }
-    let status = Command::new(exe).args(args).status().map_err(|e| format!("{} ({e})", tr("The uninstaller could not be started", "Odinstalátor nešlo spustit")))?;
+    let status = Command::new(exe).args(args).status().map_err(|e| {
+        format!(
+            "{} ({e})",
+            tr(
+                "The uninstaller could not be started",
+                "Odinstalátor nešlo spustit"
+            )
+        )
+    })?;
     // 0 done, 2 the user said no / cancelled (nothing to tell); anything else failed
     match status.code() {
         Some(0) | Some(2) => Ok(()),
-        c => Err(format!("{} {}", tr("The uninstaller ended with code", "Odinstalátor skončil s kódem"), c.unwrap_or(-1))),
+        c => Err(format!(
+            "{} {}",
+            tr(
+                "The uninstaller ended with code",
+                "Odinstalátor skončil s kódem"
+            ),
+            c.unwrap_or(-1)
+        )),
     }
 }
 
@@ -411,7 +601,11 @@ pub fn open(exe: &Path) -> Result<(), String> {
             });
             Ok(())
         }
-        Err(e) => Err(format!("{}: {} ({e})", exe.display(), crate::i18n::tr("could not be started", "nešlo spustit"))),
+        Err(e) => Err(format!(
+            "{}: {} ({e})",
+            exe.display(),
+            crate::i18n::tr("could not be started", "nešlo spustit")
+        )),
     }
 }
 
@@ -420,15 +614,32 @@ fn shell_start(exe: &Path, dir: &Path) -> Result<(), String> {
     use windows_sys::Win32::UI::Shell::ShellExecuteW;
     use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
     let wide = |s: &str| crate::reg::wide(s);
-    let (verb, file, folder) = (wide("open"), wide(&exe.display().to_string()), wide(&dir.display().to_string()));
+    let (verb, file, folder) = (
+        wide("open"),
+        wide(&exe.display().to_string()),
+        wide(&dir.display().to_string()),
+    );
     // SAFETY: the three strings are NUL-ended and live until the call returns; the window and the parameters may be
     // null by the API.
-    let r = unsafe { ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), file.as_ptr(), std::ptr::null(), folder.as_ptr(), SW_SHOWNORMAL) };
+    let r = unsafe {
+        ShellExecuteW(
+            std::ptr::null_mut(),
+            verb.as_ptr(),
+            file.as_ptr(),
+            std::ptr::null(),
+            folder.as_ptr(),
+            SW_SHOWNORMAL,
+        )
+    };
     // above 32 started; 5 (access denied) is also the answer when the user said No to UAC
     match r as isize {
         n if n > 32 => Ok(()),
         5 => Err(CANCELLED.into()),
-        n => Err(format!("{}: {} ({n})", exe.display(), crate::i18n::tr("could not be started", "nešlo spustit"))),
+        n => Err(format!(
+            "{}: {} ({n})",
+            exe.display(),
+            crate::i18n::tr("could not be started", "nešlo spustit")
+        )),
     }
 }
 
@@ -445,7 +656,17 @@ pub fn update_self(release: &Release, show: bool, progress: impl FnMut(f32)) -> 
             // kept unchanged until the installer runs (the process ends right after)
             let _lock = fetch(release, name, &file, progress)?;
             Command::new(&file)
-                .args(["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/UPDATE", if i.all_users { "/ALLUSERS" } else { "/CURRENTUSER" }])
+                .args([
+                    "/VERYSILENT",
+                    "/SUPPRESSMSGBOXES",
+                    "/NORESTART",
+                    "/UPDATE",
+                    if i.all_users {
+                        "/ALLUSERS"
+                    } else {
+                        "/CURRENTUSER"
+                    },
+                ])
                 // the installer starts the new launcher with its window, not hidden in the tray
                 .args(show.then_some("/OPEN=1"))
                 .spawn()
@@ -464,7 +685,11 @@ pub fn update_self(release: &Release, show: bool, progress: impl FnMut(f32)) -> 
             drop(lock);
             let new = out.join("HeMiLauncher.exe");
             if !ok || !new.exists() {
-                return Err(crate::i18n::tr("The new version could not be unpacked.", "Novou verzi nešlo rozbalit.").into());
+                return Err(crate::i18n::tr(
+                    "The new version could not be unpacked.",
+                    "Novou verzi nešlo rozbalit.",
+                )
+                .into());
             }
             let old = exe.with_extension("exe.old");
             let _ = std::fs::remove_file(&old);
@@ -473,7 +698,10 @@ pub fn update_self(release: &Release, show: bool, progress: impl FnMut(f32)) -> 
                 let _ = std::fs::rename(&old, &exe);
                 return Err(e.to_string());
             }
-            Command::new(&exe).args((!show).then_some(crate::settings::TRAY)).spawn().map_err(|e| e.to_string())?;
+            Command::new(&exe)
+                .args((!show).then_some(crate::settings::TRAY))
+                .spawn()
+                .map_err(|e| e.to_string())?;
             Ok(())
         }
     }
@@ -483,5 +711,14 @@ pub fn update_self(release: &Release, show: bool, progress: impl FnMut(f32)) -> 
 pub fn clean_old() {
     if let Ok(exe) = std::env::current_exe() {
         let _ = std::fs::remove_file(exe.with_extension("exe.old"));
+    }
+    // up to 2026-12 the cache, the downloads and updates.txt were in %LocalAppData%\HeMi\HeMiLauncher – all in the one
+    // folder of the launcher (%AppData%) now; the old one only held things made again
+    if let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) {
+        let old = local.join("HeMi").join("HeMiLauncher");
+        if old.is_dir() && old != crate::settings::data_dir() {
+            let _ = std::fs::remove_dir_all(&old);
+            let _ = std::fs::remove_dir(local.join("HeMi"));
+        }
     }
 }

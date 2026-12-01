@@ -25,7 +25,7 @@ AppPublisher=Richard Hemala
 AppPublisherURL=https://github.com/Hemal1k/HeMiLauncher
 AppSupportURL=https://github.com/Hemal1k/HeMiLauncher/issues
 AppUpdatesURL=https://github.com/Hemal1k/HeMiLauncher/releases
-DefaultDirName={autopf}\HeMi\HeMiLauncher
+DefaultDirName={code:DefaultDir}
 UsePreviousAppDir=no
 DisableDirPage=yes
 DisableProgramGroupPage=yes
@@ -140,6 +140,15 @@ var
 function OpenAfter: Boolean;
 begin
   Result := ExpandConstant('{param:OPEN|0}') = '1';
+end;
+
+// For this user: next to the settings in %AppData%\HeMi\HeMiLauncher (2026-12); for all users: Program Files\HeMi\HeMiLauncher.
+function DefaultDir(Param: String): String;
+begin
+  if IsAdminInstallMode then
+    Result := ExpandConstant('{commonpf}\HeMi\HeMiLauncher')
+  else
+    Result := ExpandConstant('{userappdata}\HeMi\HeMiLauncher');
 end;
 
 function FindOldFolder: String;

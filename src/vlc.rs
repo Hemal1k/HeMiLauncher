@@ -22,7 +22,10 @@ pub const COLOURS: &[(&str, &str, &str)] = &[
 ];
 
 fn vlc_data() -> PathBuf {
-    std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_default().join("vlc")
+    std::env::var_os("APPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_default()
+        .join("vlc")
 }
 
 /// Where the launcher keeps the skins.
@@ -36,23 +39,36 @@ fn vlcrc() -> PathBuf {
 
 /// The skins on this PC: their version (the launcher's version file), None when not installed by the launcher.
 pub fn installed() -> Option<String> {
-    std::fs::read_to_string(folder().join(crate::catalog::PORTABLE_VERSION)).ok().map(|v| v.trim().to_string())
+    std::fs::read_to_string(folder().join(crate::catalog::PORTABLE_VERSION))
+        .ok()
+        .map(|v| v.trim().to_string())
 }
 
 /// The skin file of a colour and size: `<folder>\<colour>\HeMi-Dark-<colour>-<size>.vlt`.
 fn skin(colour: &str, size: u32) -> PathBuf {
-    folder().join(colour).join(format!("HeMi-Dark-{colour}-{size}.vlt"))
+    folder()
+        .join(colour)
+        .join(format!("HeMi-Dark-{colour}-{size}.vlt"))
 }
 
 /// What there is to choose: the colours (in the order above) and the sizes found in the folder.
 pub fn choices() -> (Vec<&'static str>, Vec<u32>) {
-    let colours: Vec<&str> = COLOURS.iter().map(|c| c.0).filter(|c| folder().join(c).is_dir()).collect();
+    let colours: Vec<&str> = COLOURS
+        .iter()
+        .map(|c| c.0)
+        .filter(|c| folder().join(c).is_dir())
+        .collect();
     let mut sizes: Vec<u32> = colours
         .first()
         .and_then(|c| std::fs::read_dir(folder().join(c)).ok())
         .map(|r| {
             r.flatten()
-                .filter_map(|e| e.file_name().to_string_lossy().rsplit_once('-').and_then(|(_, s)| s.strip_suffix(".vlt").and_then(|n| n.parse().ok())))
+                .filter_map(|e| {
+                    e.file_name()
+                        .to_string_lossy()
+                        .rsplit_once('-')
+                        .and_then(|(_, s)| s.strip_suffix(".vlt").and_then(|n| n.parse().ok()))
+                })
                 .collect()
         })
         .unwrap_or_default();
@@ -74,13 +90,20 @@ pub fn current() -> Option<(String, u32)> {
 /// The size nearest to the display scaling.
 pub fn size_for_screen(sizes: &[u32]) -> u32 {
     let want = SYSTEM_SCALE.load(Ordering::Relaxed);
-    sizes.iter().copied().min_by_key(|s| s.abs_diff(want)).unwrap_or(100)
+    sizes
+        .iter()
+        .copied()
+        .min_by_key(|s| s.abs_diff(want))
+        .unwrap_or(100)
 }
 
 /// VLC running: the list of processes of Windows (no tasklist.exe in the background).
 fn vlc_running() -> bool {
     use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
-    use windows_sys::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS};
+    use windows_sys::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
+        TH32CS_SNAPPROCESS,
+    };
     // SAFETY: the snapshot is checked, used only here and closed once; PROCESSENTRY32W is plain data (zeroed is valid)
     // with its dwSize set as the API wants; szExeFile is read only up to its NUL inside the array.
     unsafe {
@@ -93,7 +116,11 @@ fn vlc_running() -> bool {
         let mut found = false;
         let mut ok = Process32FirstW(snap, &mut e) != 0;
         while ok {
-            let len = e.szExeFile.iter().position(|&c| c == 0).unwrap_or(e.szExeFile.len());
+            let len = e
+                .szExeFile
+                .iter()
+                .position(|&c| c == 0)
+                .unwrap_or(e.szExeFile.len());
             if String::from_utf16_lossy(&e.szExeFile[..len]).eq_ignore_ascii_case("vlc.exe") {
                 found = true;
                 break;
@@ -113,17 +140,29 @@ pub fn unpack(zip: &Path, version: &str) -> Result<(), String> {
     std::fs::create_dir_all(&stage).map_err(|e| e.to_string())?;
     let ok = crate::jobs::unzip(zip, &stage);
     // the folder with the colours: "HeMi Dark" inside the zip (or the zip itself)
-    let root = std::fs::read_dir(&stage).ok().and_then(|r| r.flatten().map(|e| e.path()).find(|p| p.join("blue").is_dir())).unwrap_or(stage.clone());
+    let root = std::fs::read_dir(&stage)
+        .ok()
+        .and_then(|r| {
+            r.flatten()
+                .map(|e| e.path())
+                .find(|p| p.join("blue").is_dir())
+        })
+        .unwrap_or(stage.clone());
     if !ok || !root.join("blue").is_dir() {
         let _ = std::fs::remove_dir_all(&stage);
-        return Err(tr("The skins could not be unpacked.", "Vzhledy nešlo rozbalit.").into());
+        return Err(tr(
+            "The skins could not be unpacked.",
+            "Vzhledy nešlo rozbalit.",
+        )
+        .into());
     }
     let target = folder();
     let _ = std::fs::remove_dir_all(&target);
     std::fs::create_dir_all(target.parent().unwrap_or(&target)).map_err(|e| e.to_string())?;
     copy_dir(&root, &target).map_err(|e| e.to_string())?;
     let _ = std::fs::remove_dir_all(&stage);
-    std::fs::write(target.join(crate::catalog::PORTABLE_VERSION), version).map_err(|e| e.to_string())
+    std::fs::write(target.join(crate::catalog::PORTABLE_VERSION), version)
+        .map_err(|e| e.to_string())
 }
 
 fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
@@ -144,13 +183,24 @@ pub fn apply(colour: &str, size: u32) -> Result<(), String> {
     let tr = crate::i18n::tr;
     let file = skin(colour, size);
     if !file.exists() {
-        return Err(format!("{} {}", tr("Missing skin", "Chybí vzhled"), file.display()));
+        return Err(format!(
+            "{} {}",
+            tr("Missing skin", "Chybí vzhled"),
+            file.display()
+        ));
     }
     if vlc_running() {
-        return Err(tr("Close VLC first – it writes its settings when it ends.", "Nejdřív zavři VLC – při ukončení přepíše své nastavení.").into());
+        return Err(tr(
+            "Close VLC first – it writes its settings when it ends.",
+            "Nejdřív zavři VLC – při ukončení přepíše své nastavení.",
+        )
+        .into());
     }
     // the interface VLC had before HeMi Dark (none written = its default), given back by `remove`
-    let before = std::fs::read(vlcrc()).ok().and_then(|b| String::from_utf8(b).ok()).and_then(|t| value(&t, "core", "intf"));
+    let before = std::fs::read(vlcrc())
+        .ok()
+        .and_then(|b| String::from_utf8(b).ok())
+        .and_then(|t| value(&t, "core", "intf"));
     if !before.as_deref().is_some_and(|v| v.starts_with("skins")) {
         let f = intf_file();
         std::fs::create_dir_all(f.parent().unwrap_or(&f)).map_err(|e| e.to_string())?;
@@ -172,13 +222,23 @@ fn intf_file() -> PathBuf {
 pub fn remove() -> Result<(), String> {
     let tr = crate::i18n::tr;
     if vlc_running() {
-        return Err(tr("Close VLC first – it writes its settings when it ends.", "Nejdřív zavři VLC – při ukončení přepíše své nastavení.").into());
+        return Err(tr(
+            "Close VLC first – it writes its settings when it ends.",
+            "Nejdřív zavři VLC – při ukončení přepíše své nastavení.",
+        )
+        .into());
     }
     if current().is_some() {
         // set by an older launcher (nothing kept): the normal interface of VLC
         let before = std::fs::read_to_string(intf_file()).unwrap_or_else(|_| "qt".into());
         let before = before.trim().to_string();
-        edit(|text| if before.is_empty() { unset(text, "core", "intf") } else { set(text, "core", "intf", &before) })?;
+        edit(|text| {
+            if before.is_empty() {
+                unset(text, "core", "intf")
+            } else {
+                set(text, "core", "intf", &before)
+            }
+        })?;
     }
     // cleaning up: no longer needed
     let _ = std::fs::remove_file(intf_file());
@@ -194,8 +254,16 @@ fn edit(change: impl Fn(&str) -> String) -> Result<(), String> {
     let path = vlcrc();
     let bytes = std::fs::read(&path).unwrap_or_default();
     let bom = bytes.starts_with(&[0xEF, 0xBB, 0xBF]);
-    let text = std::str::from_utf8(if bom { &bytes[3..] } else { &bytes })
-        .map_err(|_| format!("{}: {}", path.display(), crate::i18n::tr("not UTF-8 text – not changed", "není text v UTF-8 – nezměněno")))?;
+    let text = std::str::from_utf8(if bom { &bytes[3..] } else { &bytes }).map_err(|_| {
+        format!(
+            "{}: {}",
+            path.display(),
+            crate::i18n::tr(
+                "not UTF-8 text – not changed",
+                "není text v UTF-8 – nezměněno"
+            )
+        )
+    })?;
     let crlf = text.contains("\r\n");
     let new = change(&text.replace("\r\n", "\n"));
     let new = if crlf { new.replace('\n', "\r\n") } else { new };
@@ -292,7 +360,10 @@ mod tests {
         let t = set(text, "core", "intf", "skins2,any");
         let t = set(&t, "skins2", "skins2-last", r"C:\x\HeMi-Dark-blue-125.vlt");
         assert_eq!(value(&t, "core", "intf").as_deref(), Some("skins2,any"));
-        assert_eq!(value(&t, "skins2", "skins2-last").as_deref(), Some(r"C:\x\HeMi-Dark-blue-125.vlt"));
+        assert_eq!(
+            value(&t, "skins2", "skins2-last").as_deref(),
+            Some(r"C:\x\HeMi-Dark-blue-125.vlt")
+        );
         let fresh = set("", "core", "intf", "skins2,any");
         assert_eq!(value(&fresh, "core", "intf").as_deref(), Some("skins2,any"));
     }
@@ -317,7 +388,10 @@ mod live {
         let zip = std::env::var("HEMIDARK_ZIP").expect("HEMIDARK_ZIP");
         super::unpack(std::path::Path::new(&zip), "test").unwrap();
         let (colours, sizes) = super::choices();
-        println!("colours {colours:?} sizes {sizes:?} now {:?}", super::current());
+        println!(
+            "colours {colours:?} sizes {sizes:?} now {:?}",
+            super::current()
+        );
         let (c, s) = super::current().unwrap_or(("blue".into(), 100));
         super::apply(&c, if sizes.contains(&s) { s } else { 100 }).unwrap();
         println!("after {:?}", super::current());

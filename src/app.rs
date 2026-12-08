@@ -643,7 +643,23 @@ impl LauncherApp {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| phase_ui(ui, &p, phase));
                     return;
                 }
-                if have.is_some() && update {
+                if portable.is_some() && kind == Kind::App {
+                    // only the portable version on this PC: Install stays, the Portable button becomes Open (or Update)
+                    let tip = tr("Installs it on this PC; the portable version stays where it is", "Nainstaluje ji do PC; portable verze zůstane, kde je");
+                    let install = Btn::new(tr("Install", "Nainstalovat")).enabled(release.is_some()).tip(tip);
+                    let install = if update { install } else { install.accent() };
+                    if install.show(ui, &p).clicked() {
+                        acts.push(Action::Install(a.id));
+                    }
+                    if update {
+                        let tip = tr("Updates the portable version", "Aktualizuje portable verzi");
+                        if Btn::new(tr("Update", "Aktualizovat")).accent().tip(tip).show(ui, &p).clicked() {
+                            acts.push(Action::InstallPortable(a.id));
+                        }
+                    } else if Btn::new(tr("Open", "Otevřít")).tip(tr("Starts the portable version", "Spustí portable verzi")).show(ui, &p).clicked() {
+                        acts.push(Action::Open(a.id));
+                    }
+                } else if have.is_some() && update {
                     if Btn::new(tr("Update", "Aktualizovat")).accent().show(ui, &p).clicked() {
                         acts.push(if portable.is_some() { Action::InstallPortable(a.id) } else { Action::Install(a.id) });
                     }

@@ -559,7 +559,7 @@ pub fn uninstall(i: &Installed) -> Result<(), String> {
     if exe.is_empty() {
         return Err(tr("No uninstaller found.", "Odinstalátor nebyl nalezen.").into());
     }
-    let status = Command::new(exe).args(args).status().map_err(|e| {
+    let status = Command::new(&exe).args(args).status().map_err(|e| {
         format!(
             "{} ({e})",
             tr(
@@ -568,9 +568,27 @@ pub fn uninstall(i: &Installed) -> Result<(), String> {
             )
         )
     })?;
+    // 1: the uninstaller of a newer HeMi app started itself again, with its question in one window, and ended (it had to:
+    // it holds unins000.dat). That one runs from the same exe: the uninstall is done when it ends.
+    let mut again = false;
+    if status.code() == Some(1) {
+        let exe = Path::new(&exe);
+        let start = std::time::Instant::now();
+        while start.elapsed() < std::time::Duration::from_secs(8) {
+            if running_from(exe) {
+                again = true;
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+        while again && running_from(exe) && start.elapsed() < std::time::Duration::from_secs(3600) {
+            std::thread::sleep(std::time::Duration::from_millis(500));
+        }
+    }
     // 0 done, 2 the user said no / cancelled (nothing to tell); anything else failed
     match status.code() {
         Some(0) | Some(2) => Ok(()),
+        Some(1) if again => Ok(()),
         c => Err(format!(
             "{} {}",
             tr(
@@ -579,6 +597,74 @@ pub fn uninstall(i: &Installed) -> Result<(), String> {
             ),
             c.unwrap_or(-1)
         )),
+    }
+}
+
+/// The same file, also when one path has the drive letter of a network drive and the other its \\server\share.
+fn same_file(a: &Path, b: &Path) -> bool {
+    let text = |p: &Path| p.to_string_lossy().to_lowercase();
+    if text(a) == text(b) {
+        return true;
+    }
+    match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+        (Ok(a), Ok(b)) => text(&a) == text(&b),
+        _ => false,
+    }
+}
+
+/// A process runs from this exe (its full path; a process whose path cannot be read counts by its name).
+fn running_from(exe: &Path) -> bool {
+    use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
+        TH32CS_SNAPPROCESS,
+    };
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+        QueryFullProcessImageNameW,
+    };
+    let Some(name) = exe.file_name().and_then(|n| n.to_str()) else {
+        return false;
+    };
+    // SAFETY: the snapshot and each process handle are checked, used only here and closed once; PROCESSENTRY32W is
+    // plain data (zeroed is valid) with its dwSize set as the API wants; the names are read only up to their length.
+    unsafe {
+        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if snap == INVALID_HANDLE_VALUE {
+            return false;
+        }
+        let mut e: PROCESSENTRY32W = std::mem::zeroed();
+        e.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
+        let mut found = false;
+        let mut ok = Process32FirstW(snap, &mut e) != 0;
+        while ok && !found {
+            let len = e
+                .szExeFile
+                .iter()
+                .position(|&c| c == 0)
+                .unwrap_or(e.szExeFile.len());
+            if String::from_utf16_lossy(&e.szExeFile[..len]).eq_ignore_ascii_case(name) {
+                let p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, e.th32ProcessID);
+                if p.is_null() {
+                    found = true;
+                } else {
+                    let mut buf = [0u16; 1024];
+                    let mut n = buf.len() as u32;
+                    if QueryFullProcessImageNameW(p, PROCESS_NAME_WIN32, buf.as_mut_ptr(), &mut n)
+                        != 0
+                    {
+                        let path = String::from_utf16_lossy(&buf[..n as usize]);
+                        found = same_file(Path::new(&path), exe);
+                    } else {
+                        found = true;
+                    }
+                    CloseHandle(p);
+                }
+            }
+            ok = Process32NextW(snap, &mut e) != 0;
+        }
+        CloseHandle(snap);
+        found
     }
 }
 
@@ -730,5 +816,17 @@ pub fn clean_old() {
             let _ = std::fs::remove_dir_all(&old);
             let _ = std::fs::remove_dir(local.join("HeMi"));
         }
+    }
+}
+
+#[cfg(test)]
+mod running_tests {
+    #[test]
+    fn finds_a_process_by_its_path() {
+        let me = std::env::current_exe().unwrap();
+        assert!(super::running_from(&me));
+        assert!(!super::running_from(
+            &me.with_file_name("no-such-program-here.exe")
+        ));
     }
 }

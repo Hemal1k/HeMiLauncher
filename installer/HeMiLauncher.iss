@@ -31,7 +31,8 @@ DisableDirPage=yes
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ; the first page asks: for me only (default, no administrator) or for all users (Program Files, asks for administrator)
-PrivilegesRequiredOverridesAllowed=dialog commandline
+PrivilegesRequiredOverridesAllowed=commandline
+UsePreviousPrivileges=no
 ArchitecturesAllowed=x64compatible or arm64
 ArchitecturesInstallIn64BitMode=x64compatible or arm64
 MinVersion=10.0
@@ -65,10 +66,6 @@ en.Updates=Look for new versions automatically
 cs.Updates=Automaticky kontrolovat nové verze
 en.UpdatesInstall=Install them automatically (quietly, in the background)
 cs.UpdatesInstall=Automaticky je instalovat (potichu na pozadí)
-en.DeleteSettings=Delete the settings of HeMi Launcher too?
-cs.DeleteSettings=Smazat i nastavení HeMi Launcheru?
-en.KeepSettings=Keep them to use them again when you install HeMi Launcher later.
-cs.KeepSettings=Ponech je, pokud je budeš chtít použít při pozdější instalaci HeMi Launcheru.
 
 [Files]
 ; x64, and the ARM64 program on Windows on ARM when the installer has it
@@ -128,6 +125,10 @@ Type: dirifempty; Name: "{localappdata}\HeMi"
 ; what the launcher leaves in %TEMP% (the licences it showed, the skins of HeMi Dark while unpacking)
 Type: files; Name: "{%TEMP}\HeMiLauncher-ThirdPartyNotices.txt"
 Type: filesandordirs; Name: "{%TEMP}\HeMiLauncher-HeMiDark"
+
+; one window for the whole setup and uninstall, as in all HeMi installers (OneWindow.iss)
+#define SettingsDir "{userappdata}\HeMi\HeMiLauncher"
+#include "OneWindow.iss"
 
 [Code]
 // Since 2026-11 the HeMi apps go into one folder HeMi, as their settings do (%AppData%\HeMi\<app>): {autopf}\HeMi\HeMiLauncher.
@@ -227,8 +228,8 @@ begin
   if CurUninstallStep <> usPostUninstall then Exit;
   Dir := ExpandConstant('{userappdata}\HeMi\HeMiLauncher');
   if not DirExists(Dir) then Exit;
-  if UninstallSilent then Exit;
-  if MsgBox(CustomMessage('DeleteSettings') + #13#10#13#10 + CustomMessage('KeepSettings'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+  // the check box on the first page of the uninstall window (a quiet uninstall keeps them)
+  if DeleteWanted then
   begin
     DelTree(Dir, True, True, True);
     RemoveDir(ExpandConstant('{userappdata}\HeMi'));

@@ -69,9 +69,7 @@ fn download_agent() -> &'static ureq::Agent {
 /// The last answer of GitHub for a project: %AppData%\HeMi\HeMiLauncher\cache\<project>.json, its ETag on the
 /// first line. GitHub allows 60 questions an hour without an account (a 304 "unchanged" answer counts too).
 fn cache_file(project: &str) -> std::path::PathBuf {
-    crate::settings::config_dir()
-        .join("cache")
-        .join(format!("{project}.json"))
+    crate::settings::cache_dir().join(format!("{project}.json"))
 }
 
 /// The latest release of a project (not pre-releases). GitHub counts every question without an account – also "has it

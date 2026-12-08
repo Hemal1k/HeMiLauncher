@@ -17,14 +17,12 @@ pub fn toast(title: &str, text: &str) -> bool {
     use windows::UI::Notifications::{ToastNotification, ToastNotificationManager};
     use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize};
     use windows::core::HSTRING;
-    let icon = local_dir().join("HeMiLauncher.png");
-    if !icon.exists() {
-        let _ = std::fs::create_dir_all(local_dir());
-        let _ = std::fs::write(&icon, include_bytes!("../assets/HeMiLauncher.png"));
-    }
+    // the icon: from the shortcut of the launcher in Start (it carries the same app id), so from the exe itself – no
+    // picture file beside it any more (the user's wish, 2026-12-08); the one of older versions goes
     let key = format!(r"Software\Classes\AppUserModelId\{APP_ID}");
     crate::reg::write_user(&key, "DisplayName", "HeMi Launcher");
-    crate::reg::write_user(&key, "IconUri", &icon.display().to_string());
+    crate::reg::delete_user(&key, "IconUri");
+    let _ = std::fs::remove_file(local_dir().join("HeMiLauncher.png"));
     // a click on the notification (also later in the notification centre) opens the link hemilauncher: – it starts
     // the launcher, which brings up the window of the running one
     if let Ok(exe) = std::env::current_exe() {

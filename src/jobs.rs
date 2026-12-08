@@ -802,12 +802,45 @@ pub fn update_self(release: &Release, show: bool, progress: impl FnMut(f32)) -> 
     }
 }
 
+/// The installers and zips an earlier run left in the downloads (the installer of the launcher's own update runs on
+/// after the launcher quit, so nothing removed it). Files downloaded since this start stay: one may be on its way. A
+/// running installer is locked: tried again a few times while it ends.
+fn clean_downloads() {
+    let started = std::time::SystemTime::now();
+    std::thread::spawn(move || {
+        for _ in 0..10 {
+            let Ok(all) = std::fs::read_dir(temp()) else {
+                return;
+            };
+            let mut left = false;
+            for entry in all.flatten() {
+                let path = entry.path();
+                let old = entry
+                    .metadata()
+                    .and_then(|m| m.modified())
+                    .is_ok_and(|t| t < started);
+                if old && path.is_file() && std::fs::remove_file(&path).is_err() {
+                    left = true;
+                }
+            }
+            if !left {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_secs(30));
+        }
+    });
+}
+
 /// What an earlier update of the portable launcher left.
 pub fn clean_old() {
     if let Ok(exe) = std::env::current_exe() {
         let _ = std::fs::remove_file(exe.with_extension("exe.old"));
         let _ = std::fs::remove_file(exe.with_extension("exe.new"));
     }
+    clean_downloads();
+    // the picture for the notifications of 1.8 (the icon comes from the shortcut in Start now)
+    let _ = std::fs::remove_file(crate::settings::config_dir().join("HeMiLauncher.png"));
+    let _ = crate::settings::cache_dir();
     // up to 2026-12 the cache, the downloads and updates.txt were in %LocalAppData%\HeMi\HeMiLauncher – all in the one
     // folder of the launcher (%AppData%) now; the old one only held things made again
     if let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) {

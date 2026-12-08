@@ -85,7 +85,7 @@ Name: "updates"; Description: "{cm:Updates}"; GroupDescription: "{cm:UpdatesGrou
 Name: "updatesinstall"; Description: "{cm:UpdatesInstall}"; GroupDescription: "{cm:UpdatesGroup}"; Flags: unchecked
 
 [Icons]
-Name: "{autoprograms}\HeMi Launcher"; Filename: "{app}\HeMiLauncher.exe"
+Name: "{autoprograms}\HeMi Launcher"; Filename: "{app}\HeMiLauncher.exe"; AppUserModelID: "HeMi.HeMiLauncher"
 Name: "{autodesktop}\HeMi Launcher"; Filename: "{app}\HeMiLauncher.exe"; Tasks: desktopicon
 
 [Run]

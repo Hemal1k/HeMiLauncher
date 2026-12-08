@@ -59,7 +59,7 @@ pub fn data_dir() -> PathBuf {
         .join("HeMiLauncher")
 }
 
-/// %AppData%\HeMi\HeMiLauncher\Config – the settings, the cache of GitHub, the downloads and updates.txt, apart from the
+/// %AppData%\HeMi\HeMiLauncher\Config – the settings, the downloads and updates.txt, apart from the
 /// app and its logs (the user's wish, 2026-12). What older versions kept in the data folder itself is moved there once.
 pub fn config_dir() -> PathBuf {
     let base = data_dir();
@@ -71,14 +71,23 @@ pub fn config_dir() -> PathBuf {
             "appearance.ini",
             "updates.txt",
             "vlc-intf.txt",
-            "HeMiLauncher.png",
-            "cache",
             "downloads",
         ] {
             let _ = std::fs::rename(base.join(name), config.join(name));
         }
     }
     config
+}
+
+/// %AppData%\HeMi\HeMiLauncher\cache – the answers of GitHub, beside the app (the user's wish, 2026-12-08: not in
+/// Config); the one of 1.8 in Config is moved here once.
+pub fn cache_dir() -> PathBuf {
+    let cache = data_dir().join("cache");
+    let old = data_dir().join("Config").join("cache");
+    if !cache.is_dir() && old.is_dir() {
+        let _ = std::fs::rename(&old, &cache);
+    }
+    cache
 }
 
 fn file() -> PathBuf {

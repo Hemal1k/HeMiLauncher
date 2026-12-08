@@ -251,7 +251,7 @@ pub fn install(
 }
 
 /// The portable version of this PC's architecture (the x64 one when the release has no ARM64 one): the exe itself when the
-/// release has it (a program of one file), else the zip (HeMiDock, and the releases before the exes).
+/// release has it (a program of one file), else the zip (the releases before the exes, such as HeMiDock 1.x).
 fn portable_asset(app: &AppInfo, release: &Release) -> String {
     // a browser extension: one zip for every processor
     if app.kind == catalog::Kind::Extension {

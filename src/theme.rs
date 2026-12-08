@@ -1,4 +1,4 @@
-//! The look of HeMiDock (WinUI 3 / Fluent) in egui: the colours of the Windows 11 theme, the accent colour,
+//! The look of HeMiDock (Windows 11 / Fluent) in egui: the colours of the Windows 11 theme, the accent colour,
 //! Segoe UI Variable and Segoe Fluent Icons, the title bar in the colour of the window.
 //!
 //! Light / dark and the accent: the own setting of the app, else Windows (no longer the settings of HeMiDock – they

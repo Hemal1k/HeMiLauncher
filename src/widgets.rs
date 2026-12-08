@@ -1,4 +1,4 @@
-//! The controls of HeMiDock (WinUI 3) painted in egui – the same as in HeMiUnlocker and HeMiPad.
+//! The controls of HeMiDock (in the Fluent style of Windows 11) painted in egui – the same as in HeMiUnlocker and HeMiPad.
 
 use crate::theme::{self, Palette, glyph};
 use eframe::egui::{

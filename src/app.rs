@@ -100,6 +100,8 @@ pub struct LauncherApp {
     fit_wait: u32,
     fit_off: bool,
     shown_frames: u32,
+    /// When the window last asked the watcher to look for updates.
+    asked: Option<Instant>,
 }
 
 impl LauncherApp {
@@ -172,6 +174,7 @@ impl LauncherApp {
             fit_wait: 0,
             fit_off: false,
             shown_frames: 0,
+            asked: None,
         };
         app.read_installed();
         app
@@ -223,9 +226,28 @@ impl LauncherApp {
     fn poll(&mut self) {
         while let Ok(e) = self.events.try_recv() {
             match e {
-                Event::Open => {}
+                // the window opened: it looks for updates at once (the user, 2026-12-09), not more often than every
+                // two minutes (GitHub allows 60 questions an hour)
+                Event::Open => {
+                    let auto = self.c.settings.lock().unwrap().auto_check;
+                    if auto
+                        && self
+                            .asked
+                            .is_none_or(|t| t.elapsed() > Duration::from_secs(120))
+                    {
+                        self.asked = Some(Instant::now());
+                        let _ = self.now.send(());
+                    }
+                }
+                // from the menu of the icon (or a second start with the check): not twice with the opening above
                 Event::Check => {
-                    let _ = self.now.send(());
+                    if self
+                        .asked
+                        .is_none_or(|t| t.elapsed() > Duration::from_secs(2))
+                    {
+                        self.asked = Some(Instant::now());
+                        let _ = self.now.send(());
+                    }
                 }
                 Event::Quit => {}
             }

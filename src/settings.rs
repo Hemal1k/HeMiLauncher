@@ -206,39 +206,113 @@ impl Settings {
 
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const VALUE: &str = "HeMiLauncher";
+const APPROVED_RUN: &str =
+    r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+const APPROVED_FOLDER: &str =
+    r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder";
+const LINK: &str = "HeMi Launcher.lnk";
 /// Started with Windows: hidden in the notification area, looking for updates.
 pub const TRAY: &str = "--tray";
 
-pub fn autostart() -> bool {
-    reg::read(false, RUN, VALUE).is_some()
+/// The shortcut in the folder Startup of the user.
+fn link_path() -> Option<PathBuf> {
+    use windows::Win32::UI::Shell::{FOLDERID_Startup, KNOWN_FOLDER_FLAG, SHGetKnownFolderPath};
+    // SAFETY: the text Windows gives is copied and freed.
+    unsafe {
+        let p = SHGetKnownFolderPath(&FOLDERID_Startup, KNOWN_FOLDER_FLAG(0), None).ok()?;
+        let s = p.to_string().ok();
+        windows::Win32::System::Com::CoTaskMemFree(Some(p.0.cast()));
+        s.map(|s| PathBuf::from(s).join(LINK))
+    }
 }
 
-/// The start with Windows is two things: the Run value (it shows in Task Manager → Startup apps, where it can be switched
-/// off) and a task at sign-in – Windows starts the Run values only some time after the sign-in, the task at once.
-/// False when switching it on did not fully work (the Run value or the task could not be written).
+/// Where the shortcut leads (none without it).
+fn link_target(link: &std::path::Path) -> Option<String> {
+    use windows::Win32::System::Com::{
+        CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
+        IPersistFile, STGM_READ,
+    };
+    use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
+    use windows::core::{HSTRING, Interface};
+    // SAFETY: COM calls on live objects; the buffer passes its length.
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let l: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
+        l.cast::<IPersistFile>()
+            .ok()?
+            .Load(&HSTRING::from(link.as_os_str()), STGM_READ)
+            .ok()?;
+        let mut path = [0u16; 1024];
+        l.GetPath(&mut path, std::ptr::null_mut(), 0).ok()?;
+        let end = path.iter().position(|&c| c == 0).unwrap_or(path.len());
+        Some(String::from_utf16_lossy(&path[..end]))
+    }
+}
+
+fn write_link(exe: &std::path::Path) -> bool {
+    use windows::Win32::System::Com::{
+        CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
+        IPersistFile,
+    };
+    use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
+    use windows::core::{HSTRING, Interface};
+    let Some(link) = link_path() else {
+        return false;
+    };
+    // SAFETY: COM calls on live objects; the texts live through the calls.
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let made = (|| -> windows::core::Result<()> {
+            let l: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
+            l.SetPath(&HSTRING::from(exe.as_os_str()))?;
+            l.SetArguments(&HSTRING::from(TRAY))?;
+            if let Some(dir) = exe.parent() {
+                l.SetWorkingDirectory(&HSTRING::from(dir.as_os_str()))?;
+            }
+            l.cast::<IPersistFile>()?
+                .Save(&HSTRING::from(link.as_os_str()), true)
+        })();
+        made.is_ok()
+    }
+}
+
+pub fn autostart() -> bool {
+    link_path().is_some_and(|l| l.exists()) || reg::read(false, RUN, VALUE).is_some()
+}
+
+/// The start with Windows is a shortcut in the folder Startup, as for any app (it shows in Task Manager → Startup apps,
+/// where it can be switched off). Older versions wrote a Run value and a task at sign-in: Microsoft Defender took such
+/// a start together with other things for malware (the user, 2026-12-10); they are removed. False when the shortcut
+/// could not be written.
 pub fn set_autostart(on: bool) -> bool {
+    remove_old();
+    reg::delete_user(APPROVED_FOLDER, LINK);
     match (on, std::env::current_exe()) {
-        (true, Ok(exe)) => {
-            let run = reg::write_user(RUN, VALUE, &format!("\"{}\" {TRAY}", exe.display()));
-            register_task(&exe) && run
-        }
+        (true, Ok(exe)) => write_link(&exe),
         (true, Err(_)) => false,
         _ => {
-            reg::delete_user(RUN, VALUE);
-            delete_task();
+            if let Some(l) = link_path() {
+                let _ = std::fs::remove_file(l);
+            }
             true
         }
     }
 }
 
-/// Switched off in Task Manager → Startup apps: Windows marks the Run value (the first byte odd = off); the task then
-/// starts nothing either.
+/// The Run value and the task of older versions (only when the Run value is there: no schtasks at every start).
+fn remove_old() {
+    if reg::read(false, RUN, VALUE).is_some() {
+        reg::delete_user(RUN, VALUE);
+        reg::delete_user(APPROVED_RUN, VALUE);
+        delete_task();
+    }
+}
+
+/// Switched off in Task Manager → Startup apps: Windows marks the shortcut (or the Run value of older versions) – the
+/// first byte odd = off.
 pub fn startup_switched_off() -> bool {
-    reg::first_byte_user(
-        r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run",
-        VALUE,
-    )
-    .is_some_and(|b| b & 1 == 1)
+    let off = |key: &str, name: &str| reg::first_byte_user(key, name).is_some_and(|b| b & 1 == 1);
+    off(APPROVED_FOLDER, LINK) || off(APPROVED_RUN, VALUE)
 }
 
 /// One task per user (the tasks of all users share one folder).
@@ -249,97 +323,18 @@ fn task_name() -> String {
     )
 }
 
-fn schtasks(args: &[&str]) -> Option<String> {
+fn delete_task() {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let out = std::process::Command::new("schtasks.exe")
-        .args(args)
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()
-        .ok()?;
-    out.status
-        .success()
-        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
-}
-
-/// The task: at the sign-in of this user, as this user without raised rights, normal priority, also on battery,
-/// never ended after a time. False when schtasks did not make it.
-fn register_task(exe: &std::path::Path) -> bool {
-    let esc = |s: &str| {
-        s.replace('&', "&amp;")
-            .replace('<', "&lt;")
-            .replace('>', "&gt;")
-            .replace('"', "&quot;")
-    };
-    let user = format!(
-        "{}\\{}",
-        std::env::var("USERDOMAIN").unwrap_or_default(),
-        std::env::var("USERNAME").unwrap_or_default()
-    );
-    let exe_s = exe.display().to_string();
-    let dir = exe
-        .parent()
-        .map(|d| d.display().to_string())
-        .unwrap_or_default();
-    let xml = format!(
-        r#"<?xml version="1.0" encoding="UTF-16"?>
-<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
-  <RegistrationInfo><Description>HeMi Launcher at sign-in</Description></RegistrationInfo>
-  <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>{u}</UserId></LogonTrigger></Triggers>
-  <Principals><Principal id="Author"><UserId>{u}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
-  <Settings>
-    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
-    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
-    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
-    <AllowHardTerminate>false</AllowHardTerminate>
-    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
-    <Priority>5</Priority>
-  </Settings>
-  <Actions Context="Author"><Exec><Command>"{e}"</Command><Arguments>{TRAY}</Arguments><WorkingDirectory>{d}</WorkingDirectory></Exec></Actions>
-</Task>"#,
-        u = esc(&user),
-        e = esc(&exe_s),
-        d = esc(&dir)
-    );
-    // schtasks wants the file in UTF-16 with its mark
-    let mut bytes = vec![0xFF, 0xFE];
-    bytes.extend(xml.encode_utf16().flat_map(|c| c.to_le_bytes()));
-    let file = std::env::temp_dir().join("hemilauncher-task.xml");
-    if std::fs::write(&file, bytes).is_err() {
-        return false;
-    }
-    let name = task_name();
-    let made = schtasks(&[
-        "/Create",
-        "/TN",
-        &name,
-        "/XML",
-        &file.display().to_string(),
-        "/F",
-    ])
-    .is_some();
-    // cleaning up: the temporary file of the task
-    let _ = std::fs::remove_file(&file);
-    made
-}
-
-fn delete_task() {
-    let name = task_name();
     // fails also when there is no task (nothing to tell)
-    let _ = schtasks(&["/Delete", "/TN", &name, "/F"]);
+    let _ = std::process::Command::new("schtasks.exe")
+        .args(["/Delete", "/TN", &task_name(), "/F"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output();
 }
 
-/// The task there and pointing to this exe (asked by schtasks – only on the thread of the start, never on the window's).
-fn task_ok(exe: &std::path::Path) -> bool {
-    let name = task_name();
-    schtasks(&["/Query", "/TN", &name, "/XML"]).is_some_and(|x| {
-        x.to_lowercase()
-            .contains(&exe.display().to_string().to_lowercase())
-    })
-}
-
-/// Moved (another folder, an update of the portable one) or from a version without the task: the start with Windows
-/// points to this exe again and has its task. Off the window's thread (schtasks takes a moment).
+/// Moved (another folder, an update of the portable one) or from a version with the Run value: the start with Windows is
+/// the shortcut and points to this exe. Off the window's thread.
 pub fn repair_autostart() {
     if autostart() {
         std::thread::spawn(fix_autostart);
@@ -348,26 +343,36 @@ pub fn repair_autostart() {
 
 /// The work of `repair_autostart` on this thread (also `--repair` of the installer, which waits for it).
 pub fn fix_autostart() {
-    if !autostart() {
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    if reg::read(false, RUN, VALUE).is_some() {
+        // switched off in Task Manager stays off
+        let off = reg::first_byte_user(APPROVED_RUN, VALUE).is_some_and(|b| b & 1 == 1);
+        remove_old();
+        if !off {
+            write_link(&exe);
+        }
         return;
     }
-    if let Ok(exe) = std::env::current_exe() {
-        if reg::read(false, RUN, VALUE).is_none_or(|v| {
-            !v.to_lowercase()
-                .contains(&exe.display().to_string().to_lowercase())
-        }) {
-            reg::write_user(RUN, VALUE, &format!("\"{}\" {TRAY}", exe.display()));
-        }
-        // in the background, nobody to tell: tried again at the next start
-        if !task_ok(&exe) {
-            let _ = register_task(&exe);
-        }
+    let Some(link) = link_path().filter(|l| l.exists()) else {
+        return;
+    };
+    let here = exe.display().to_string();
+    if !link_target(&link).is_some_and(|t| t.eq_ignore_ascii_case(&here)) {
+        write_link(&exe);
     }
 }
 
 /// Where the other HeMi apps find the launcher: they leave their updates to it then.
 pub fn register() {
     if let Ok(exe) = std::env::current_exe() {
+        // written only when it changed: not at every start
+        let here = exe.display().to_string();
+        if reg::read(false, r"Software\HeMi\HeMiLauncher", "Path").as_deref() == Some(here.as_str())
+        {
+            return;
+        }
         reg::write_user(
             r"Software\HeMi\HeMiLauncher",
             "Path",

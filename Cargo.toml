@@ -1,6 +1,6 @@
 [package]
 name = "hemilauncher"
-version = "1.11.0"
+version = "1.12.0"
 edition = "2024"
 description = "HeMi Launcher – installs and updates the HeMi apps for Windows"
 authors = ["Richard Hemala"]
@@ -35,7 +35,7 @@ windows-sys = { version = "0.61.2", features = [
     "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
 ] }
-windows = { version = "0.62", features = ["UI_Notifications", "Data_Xml_Dom", "Win32_System_WinRT"] }
+windows = { version = "0.62", features = ["UI_Notifications", "Data_Xml_Dom", "Win32_System_WinRT", "Win32_System_Com", "Win32_UI_Shell", "Win32_Storage_FileSystem"] }
 
 [build-dependencies]
 winresource = "0.1.34"

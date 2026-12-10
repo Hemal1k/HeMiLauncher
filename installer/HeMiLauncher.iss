@@ -120,6 +120,8 @@ Root: HKCU; Subkey: "Software\Classes\Applications\HeMiLauncher.exe"; Flags: uni
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\HeMi.HeMiLauncher"; Flags: uninsdeletekey dontcreatekey
 
 [UninstallDelete]
+; the start with Windows (a shortcut in the folder Startup since 1.12.0)
+Type: files; Name: "{userstartup}\HeMi Launcher.lnk"
 Type: filesandordirs; Name: "{localappdata}\HeMi\HeMiLauncher"
 Type: dirifempty; Name: "{localappdata}\HeMi"
 ; what the launcher leaves in %TEMP% (the licences it showed, the skins of HeMi Dark while unpacking)

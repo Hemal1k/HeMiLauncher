@@ -51,8 +51,6 @@ enum Action {
     DismissToast,
     /// the notes of a new version unfolded or folded in its card
     ToggleNotes(&'static str),
-    /// HeMi Dark: this colour and size set in VLC
-    VlcSkin(String, u32),
     /// HeMiTube: the guide opened in this browser (index into browsers::found)
     AddToBrowser(usize),
     /// the newest log in its program (by Explorer)
@@ -84,9 +82,6 @@ pub struct LauncherApp {
     installed: HashMap<&'static str, Option<Installed>>,
     /// The portable versions in the chosen folder.
     portable: HashMap<&'static str, Option<catalog::Portable>>,
-    /// HeMi Dark: what there is to choose and what VLC uses now (read with the installed apps)
-    vlc_choices: (Vec<&'static str>, Vec<u32>),
-    vlc_now: Option<(String, u32)>,
     installed_read: Instant,
     autostart: bool,
     toast: Option<Toast>,
@@ -163,8 +158,6 @@ impl LauncherApp {
             icons,
             installed: HashMap::new(),
             portable: HashMap::new(),
-            vlc_choices: (Vec::new(), Vec::new()),
-            vlc_now: None,
             installed_read: Instant::now(),
             autostart: settings::autostart(),
             toast: None,
@@ -187,8 +180,6 @@ impl LauncherApp {
             .iter()
             .map(|a| (a.id, catalog::portable(a, &s.portable_for(a.id))))
             .collect();
-        self.vlc_choices = crate::vlc::choices();
-        self.vlc_now = crate::vlc::current();
         self.installed_read = Instant::now();
     }
 
@@ -518,13 +509,10 @@ impl LauncherApp {
             ui.add_space(4.0);
         }
         ui.add_space(14.0);
-        // one grid of all of them (3 × 3, the whole of it in the window – the user, 2026-11-24): the apps of Windows first,
-        // HeMiTube (an extension for the browser) and HeMi Dark (skins for VLC) on the last two places – no section
-        // "Other" any more
-        let is_other = |a: &&AppInfo| matches!(a.kind, Kind::Files | Kind::Extension);
-        let mut apps: Vec<&'static AppInfo> = APPS.iter().filter(|a| !is_other(a)).collect();
+        // one grid of all of them (the whole of it in the window – the user, 2026-11-24): the apps of Windows first,
+        // HeMiTube (an extension for the browser) on the last place – no section "Other" any more
+        let mut apps: Vec<&'static AppInfo> = APPS.iter().filter(|a| a.kind != Kind::Extension).collect();
         apps.extend(APPS.iter().filter(|a| a.kind == Kind::Extension));
-        apps.extend(APPS.iter().filter(|a| a.kind == Kind::Files));
         section(ui, &self.p, tr("Apps", "Aplikace"));
         self.cards(ui, &apps, st, acts);
     }
@@ -606,12 +594,10 @@ impl LauncherApp {
                     let who = match (&installed, &portable) {
                         (Some(i), _) if i.all_users => tr("Installed for all users", "Nainstalováno pro všechny uživatele"),
                         (Some(_), _) => tr("Installed", "Nainstalováno"),
-                        (None, Some(_)) if kind == Kind::Files => tr("In VLC", "Ve VLC"),
                         (None, Some(_)) if in_browser => tr("In the browser", "V prohlížeči"),
                         (None, Some(_)) if kind == Kind::Extension => tr("Unpacked", "Rozbaleno"),
                         (None, Some(_)) => "Portable",
                         _ if kind == Kind::Extension => tr("Browser extension", "Rozšíření prohlížeče"),
-                        _ if kind == Kind::Files => tr("Skins for VLC", "Vzhledy pro VLC"),
                         _ if kind == Kind::Tool => tr("One program, no installation", "Jeden program, bez instalace"),
                         _ => tr("Not installed", "Nenainstalováno"),
                     };
@@ -704,7 +690,7 @@ impl LauncherApp {
                             }
                         });
                     }
-                } else if have.is_some() && kind != Kind::Files {
+                } else if have.is_some() {
                     if Btn::new(tr("Open", "Otevřít")).show(ui, &p).clicked() {
                         acts.push(Action::Open(a.id));
                     }
@@ -714,31 +700,6 @@ impl LauncherApp {
                         r"Rozbalí rozšíření do %AppData%\HeMi\HeMiTube; prohlížeč ho pak načte (Načíst rozbalené)",
                     );
                     if Btn::new(tr("Download", "Stáhnout")).accent().enabled(release.is_some()).tip(tip).show(ui, &p).clicked() {
-                        acts.push(Action::Install(a.id));
-                    }
-                } else if have.is_some() && kind == Kind::Files {
-                    // the skin to use: a colour and a size, set in VLC at once
-                    let (colours, sizes) = (&self.vlc_choices.0, &self.vlc_choices.1);
-                    let (now_c, now_s) = self.vlc_now.clone().unwrap_or_default();
-                    let names: Vec<&str> = colours
-                        .iter()
-                        .map(|k| crate::vlc::COLOURS.iter().find(|c| c.0 == *k).map(|c| tr(c.1, c.2)).unwrap_or(k))
-                        .collect();
-                    let labels: Vec<String> = sizes.iter().map(i18n::percent).collect();
-                    let label_refs: Vec<&str> = labels.iter().map(String::as_str).collect();
-                    let ci = colours.iter().position(|c| *c == now_c).unwrap_or(usize::MAX);
-                    let si = sizes.iter().position(|s| *s == now_s).unwrap_or(usize::MAX);
-                    if let Some(i) = crate::widgets::dropdown(ui, &p, ci, &names, 118.0) {
-                        let size = if now_s == 0 { crate::vlc::size_for_screen(sizes) } else { now_s };
-                        acts.push(Action::VlcSkin(colours[i].to_string(), size));
-                    }
-                    if let Some(i) = crate::widgets::dropdown(ui, &p, si, &label_refs, 88.0) {
-                        let colour = if now_c.is_empty() { "blue".to_string() } else { now_c.clone() };
-                        acts.push(Action::VlcSkin(colour, sizes[i]));
-                    }
-                } else if kind == Kind::Files {
-                    let tip = tr("Unpacks the skins into VLC and turns HeMi Dark on – then pick its color and size here", "Rozbalí vzhledy do VLC a zapne HeMi Dark – barvu a velikost pak vybereš tady");
-                    if Btn::new(tr("Install into VLC", "Nainstalovat do VLC")).accent().enabled(release.is_some()).tip(tip).show(ui, &p).clicked() {
                         acts.push(Action::Install(a.id));
                     }
                 } else if kind == Kind::Tool {
@@ -771,7 +732,6 @@ impl LauncherApp {
                     }
                     if portable.is_some()
                         && Btn::new("").icon(glyph::DELETE).subtle().tip(match kind {
-                            Kind::Files => tr("Remove from VLC (restores its normal look)", "Odebrat z VLC (vrátí jeho běžný vzhled)"),
                             Kind::Extension => tr("Remove the unpacked extension (remove it in the browser too)", "Odstranit rozbalené rozšíření (odeber ho i v prohlížeči)"),
                             _ => tr("Remove the portable version", "Odstranit portable verzi"),
                         })
@@ -1304,19 +1264,6 @@ impl LauncherApp {
                         self.toast(e, Tone::Caution);
                     }
                 }
-                Action::VlcSkin(colour, size) => {
-                    match crate::vlc::apply(&colour, size) {
-                        Ok(()) => self.toast(
-                            tr(
-                                "Set in VLC – start (or restart) VLC",
-                                "Nastaveno ve VLC – spusť (nebo restartuj) VLC",
-                            ),
-                            Tone::Success,
-                        ),
-                        Err(e) => self.toast(e, Tone::Caution),
-                    }
-                    self.vlc_now = crate::vlc::current();
-                }
                 Action::Open(id) => {
                     if let Some(app) = crate::jobs::find(id) {
                         let exe = match (self.installed.get(id), self.portable.get(id)) {
@@ -1487,11 +1434,6 @@ impl eframe::App for LauncherApp {
             self.look.language = crate::i18n::choice();
             let _ = self.look.save();
         }
-        // the display scaling, for the size of the VLC skin
-        crate::vlc::SYSTEM_SCALE.store(
-            (ui.ctx().pixels_per_point() * 100.0).round() as u32,
-            std::sync::atomic::Ordering::Relaxed,
-        );
         let ctx = ui.ctx().clone();
         self.poll();
         // started hidden: eframe shows the window after its first frames, so it is hidden again then
@@ -1560,11 +1502,12 @@ impl eframe::App for LauncherApp {
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
                         egui::Frame::new()
+                            // more room under the last cards (the user, 2026-12-10)
                             .inner_margin(Margin {
                                 left: 0,
                                 right: 8,
                                 top: 0,
-                                bottom: 12,
+                                bottom: 28,
                             })
                             .show(ui, |ui| match self.page {
                                 Page::Apps => self.apps_page(ui, &st, &mut acts),

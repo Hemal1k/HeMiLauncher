@@ -241,7 +241,6 @@ impl Ctx {
             catalog::Kind::App => "install (installer)",
             catalog::Kind::Extension => "extension",
             catalog::Kind::Tool => "download",
-            catalog::Kind::Files => "skins for VLC",
         };
         crate::log::write(format!(
             "{} {}: {how}{}",
@@ -319,7 +318,6 @@ impl Ctx {
             }
             catalog::Kind::Tool => jobs::download_tool(app, &release, progress)
                 .map(|f| format!("{} – {}", app.name, f.display())),
-            catalog::Kind::Files => jobs::install_vlc_skins(app, &release, progress),
         };
         self.state.lock().unwrap().busy.remove(id);
         crate::log::write(match &result {
@@ -352,21 +350,6 @@ impl Ctx {
     /// Removes the portable version of an app.
     pub fn remove_portable(&self, id: &'static str) {
         let Some(app) = jobs::find(id) else { return };
-        // HeMi Dark: VLC back to its normal interface, the skins removed
-        if app.kind == catalog::Kind::Files {
-            let r = crate::vlc::remove();
-            crate::log::write(format!(
-                "{id}: remove from VLC – {}",
-                r.as_ref()
-                    .map_or_else(|e| format!("failed – {e}"), |()| "done".into())
-            ));
-            if let Err(e) = r {
-                self.message(format!("{}: {e}", app.name), false);
-            }
-            self.refresh_updates();
-            self.repaint();
-            return;
-        }
         let dir = if app.kind == catalog::Kind::Extension {
             catalog::extension_base()
         } else {

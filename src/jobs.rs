@@ -1,6 +1,6 @@
 //! What the launcher does with the apps, each on its own thread: looking for new versions, installing (the installer
 //! of the app, with its own pages), updating (the installer quietly – for all users it asks for administrator rights
-//! itself), the portable versions in a folder of the user's choice, uninstalling, downloading the skins of HeMi Dark –
+//! itself), the portable versions in a folder of the user's choice, uninstalling –
 //! and updating HeMi Launcher itself. Every download is checked against SHA256SUMS.txt of its release first.
 
 use crate::catalog::{self, APPS, AppInfo, Installed, LAUNCHER};
@@ -458,44 +458,6 @@ pub fn remove_portable(app: &AppInfo, dir: &Path) -> Result<(), String> {
             app.name,
             crate::i18n::tr("close it first, it is running", "nejdřív ji zavři, běží")
         )
-    })
-}
-
-/// HeMi Dark into VLC: the skins unpacked into its skins folder and one set – the one chosen before, else blue in the
-/// size of the display scaling. With VLC running the skins are unpacked only (it would write its old settings back).
-pub fn install_vlc_skins(
-    app: &AppInfo,
-    release: &Release,
-    progress: impl FnMut(f32),
-) -> Result<String, String> {
-    let tr = crate::i18n::tr;
-    let name = format!("{}-Skins.zip", app.id);
-    let zip = temp().join(&name);
-    let lock = fetch(release, &name, &zip, progress)?;
-    let r = crate::vlc::unpack(&zip, &release.version);
-    drop(lock);
-    // cleaning up: the download
-    let _ = std::fs::remove_file(&zip);
-    r?;
-    let (colours, sizes) = crate::vlc::choices();
-    let (colour, size) = match crate::vlc::current() {
-        Some((c, s)) if colours.contains(&c.as_str()) && sizes.contains(&s) => (c, s),
-        Some((c, _)) if colours.contains(&c.as_str()) => (c, crate::vlc::size_for_screen(&sizes)),
-        _ => ("blue".to_string(), crate::vlc::size_for_screen(&sizes)),
-    };
-    Ok(match crate::vlc::apply(&colour, size) {
-        Ok(()) => format!(
-            "{} {} – {}",
-            app.name,
-            release.version,
-            tr("set in VLC, start VLC", "nastaveno ve VLC, spusť VLC")
-        ),
-        Err(e) => format!(
-            "{} {} – {}. {e}",
-            app.name,
-            release.version,
-            tr("unpacked", "rozbaleno")
-        ),
     })
 }
 

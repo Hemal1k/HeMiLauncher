@@ -25,8 +25,7 @@ Windows 10 / 11, x64 and ARM64. Nothing else needs to be installed.
 
 - **The apps**: [HeMiDock](https://github.com/Hemal1k/HeMiDock), [HeMiPix](https://github.com/Hemal1k/HeMiPix),
   [HeMiUnlocker](https://github.com/Hemal1k/HeMiUnlocker), [HeMiPad](https://github.com/Hemal1k/HeMiPad),
-  [HeMiTube](https://github.com/Hemal1k/HeMiTube), [HeMiMizer](https://github.com/Hemal1k/HeMiMizer) and
-  [HeMi Dark](https://github.com/Hemal1k/HeMiDark) – each with its version, what's new, Install / Update / Open and Uninstall.
+  [HeMiTube](https://github.com/Hemal1k/HeMiTube) and [HeMiMizer](https://github.com/Hemal1k/HeMiMizer) – each with its version, what's new, Install / Update / Open and Uninstall.
 - **Installing** runs the installer of the app with its pages (just for you or for all users, a desktop shortcut…).
   **Updating** runs it quietly – for apps installed for all users Windows asks for administrator rights.
 - **Update all** at once. HeMiMizer (run after reinstalling Windows) is installed or portable like the others – its portable
@@ -35,8 +34,6 @@ Windows 10 / 11, x64 and ARM64. Nothing else needs to be installed.
 - **HeMiTube** (a browser extension for YouTube) is unpacked into `%AppData%\HeMi\HeMiTube`; **Add to browser**
   opens a short guide in the browser you pick (its extensions page and the folder to copy) – the browser loads it once
   (*Developer mode → Load unpacked*), later updates replace it in place (then ⟳ in the browser).
-- **HeMi Dark** goes straight into VLC: the skins into its skins folder, turned on in its settings; pick the color and the
-  size in its card (VLC must be closed meanwhile). Removing it brings back the interface VLC had before.
 - **In the background**: after the start and then as often as you set (every 1–24 hours) it looks for new versions, shows a Windows notification, and can
   install them by itself (off by default – an app installed for all users is only announced, since its update asks for
   administrator rights). Closing the window hides it in the notification area; it can start with Windows.
@@ -54,8 +51,7 @@ checks, downloads and installs and what failed to `Logs\log-<day>.txt` there –
 kept for a week, without the user's name or folders. Without it no log is written.
 
 Uninstalling removes the launcher, its start with Windows and its notifications, and asks whether to delete its settings.
-What it installed stays: remove the apps and their portable versions, HeMiTube (`%AppData%\HeMi\HeMiTube`) and HeMi Dark
-(`%AppData%\vlc\skins\HeMiDark`, the copy of VLC's settings `vlcrc.before-hemidark`) in their cards first if you want them gone.
+What it installed stays: remove the apps and their portable versions and HeMiTube (`%AppData%\HeMi\HeMiTube`) in their cards first if you want them gone.
 
 ## Building
 

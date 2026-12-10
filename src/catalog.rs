@@ -8,9 +8,6 @@ use std::path::PathBuf;
 pub enum Kind {
     /// An app with an installer ("<Id>-Setup.exe", uninstall entry "<Id>_is1").
     App,
-    /// Files without an installer (HeMi Dark: skins for VLC) – unpacked into the skins folder of VLC and set there
-    /// (vlc.rs); the colour and the size are picked in its card.
-    Files,
     /// One program without an installer, run once – "<Id>.exe" (on ARM "<Id>-arm64.exe" when the release has it) into
     /// the Downloads folder. No app is one any more: only HeMiMizer before its installer (a release without
     /// "HeMiMizer-Setup.exe", see `AppInfo::kind_for`).
@@ -110,18 +107,6 @@ pub const APPS: &[AppInfo] = &[
             "Klidnější YouTube: režim kina, dislajky, kvalita, kodeky, bez Shorts",
         ),
         icon: include_bytes!("../assets/apps/hemitube.rgba"),
-        plain_exe: false,
-    },
-    AppInfo {
-        id: "HeMiDark",
-        name: "HeMi Dark",
-        exe: "",
-        kind: Kind::Files,
-        line: (
-            "A modern dark skin for VLC with support for high DPI",
-            "Moderní tmavý vzhled pro VLC s podporou vyššího DPI",
-        ),
-        icon: include_bytes!("../assets/apps/hemidark.rgba"),
         plain_exe: false,
     },
     AppInfo {
@@ -305,14 +290,6 @@ pub fn portable(app: &AppInfo, dir: &std::path::Path) -> Option<Portable> {
     } else {
         dir
     };
-    // HeMi Dark: the skins in the folder of VLC
-    if app.kind == Kind::Files {
-        return crate::vlc::installed().map(|version| Portable {
-            version,
-            folder: crate::vlc::folder(),
-            single: false,
-        });
-    }
     if app.kind != Kind::App && app.kind != Kind::Extension {
         return None;
     }

@@ -124,7 +124,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Notifications\Set
 Type: files; Name: "{userstartup}\HeMi Launcher.lnk"
 Type: filesandordirs; Name: "{localappdata}\HeMi\HeMiLauncher"
 Type: dirifempty; Name: "{localappdata}\HeMi"
-; what the launcher leaves in %TEMP% (the licences it showed, the skins of HeMi Dark while unpacking)
+; what the launcher leaves in %TEMP% (the licences it showed; the skins of HeMi Dark unpacked by versions before 1.13.0)
 Type: files; Name: "{%TEMP}\HeMiLauncher-ThirdPartyNotices.txt"
 Type: filesandordirs; Name: "{%TEMP}\HeMiLauncher-HeMiDark"
 

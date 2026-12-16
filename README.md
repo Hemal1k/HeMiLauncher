@@ -2,8 +2,7 @@
 
 [![Latest release](https://img.shields.io/github/v/release/Hemal1k/HeMiLauncher?label=release)](https://github.com/Hemal1k/HeMiLauncher/releases/latest) [![Downloads](https://img.shields.io/github/downloads/Hemal1k/HeMiLauncher/total)](https://github.com/Hemal1k/HeMiLauncher/releases) [![License: MIT](https://img.shields.io/github/license/Hemal1k/HeMiLauncher)](LICENSE) ![Windows 10 / 11](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4)
 
-One place for all HeMi apps: **install** them with one click, keep them **up to date** in the background – and HeMi Launcher
-updates itself too. Small, in the look of Windows 11, and it talks to nothing but GitHub.
+One place for all HeMi apps. Install any of them in one click, and they stay up to date on their own – the launcher too. Small and quiet, and it talks to nothing but GitHub.
 
 **[Download](https://github.com/Hemal1k/HeMiLauncher/releases/latest)** · [Project page](https://hemal1k.github.io/) · [Report a problem](https://github.com/Hemal1k/HeMiLauncher/issues)
 

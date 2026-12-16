@@ -57,8 +57,8 @@ pub const APPS: &[AppInfo] = &[
         exe: "HeMiDock.exe",
         kind: Kind::App,
         line: (
-            "A dock, Start menu, control center and window manager",
-            "Dock, nabídka Start, ovládací centrum a správce oken",
+            "A modern replacement for the Windows taskbar",
+            "Moderní náhrada hlavního panelu Windows",
         ),
         icon: include_bytes!("../assets/apps/hemidock.rgba"),
         plain_exe: false,
@@ -69,8 +69,8 @@ pub const APPS: &[AppInfo] = &[
         exe: "HeMiPix.exe",
         kind: Kind::App,
         line: (
-            "Converts photo formats and makes photos smaller",
-            "Převod formátů fotek a zmenšení jejich velikosti",
+            "Converts, shrinks and crops photos in bulk",
+            "Hromadně převádí, zmenšuje a ořezává fotky",
         ),
         icon: include_bytes!("../assets/apps/hemipix.rgba"),
         plain_exe: false,
@@ -81,8 +81,8 @@ pub const APPS: &[AppInfo] = &[
         exe: "HeMiUnlocker.exe",
         kind: Kind::App,
         line: (
-            "Finds the program that holds a file – closes it, unlocks the file or takes ownership",
-            "Zjistí, který program drží soubor – zavře ho, soubor odemkne nebo převezme vlastnictví",
+            "Finds out which program is locking a file – and frees it",
+            "Zjistí, který program drží soubor – a uvolní ho",
         ),
         icon: include_bytes!("../assets/apps/hemiunlocker.rgba"),
         plain_exe: false,
@@ -92,7 +92,10 @@ pub const APPS: &[AppInfo] = &[
         name: "HeMiPad",
         exe: "HeMiPad.exe",
         kind: Kind::App,
-        line: ("A simple notepad", "Jednoduchý poznámkový blok"),
+        line: (
+            "A clean, fast Notepad, fully offline",
+            "Čistý a rychlý Poznámkový blok, zcela offline",
+        ),
         icon: include_bytes!("../assets/apps/hemipad.rgba"),
         plain_exe: false,
     },
@@ -103,8 +106,8 @@ pub const APPS: &[AppInfo] = &[
         exe: "manifest.json",
         kind: Kind::Extension,
         line: (
-            "A calmer YouTube: theater mode, dislikes, quality, codecs, no Shorts",
-            "Klidnější YouTube: režim kina, dislajky, kvalita, kodeky, bez Shorts",
+            "A calmer, cleaner YouTube in your browser",
+            "Klidnější a čistší YouTube v prohlížeči",
         ),
         icon: include_bytes!("../assets/apps/hemitube.rgba"),
         plain_exe: false,
@@ -117,8 +120,8 @@ pub const APPS: &[AppInfo] = &[
         // releases before the installer only downloaded (kind_for)
         kind: Kind::App,
         line: (
-            "Gets a fresh Windows ready: drivers, programs, settings – only what you tick",
-            "Připraví čerstvé Windows: ovladače, programy, nastavení – jen to, co zaškrtneš",
+            "Sets up a freshly installed Windows in one go",
+            "Připraví čerstvě nainstalované Windows najednou",
         ),
         icon: include_bytes!("../assets/apps/hemimizer.rgba"),
         plain_exe: true,
@@ -132,8 +135,8 @@ pub const LAUNCHER: AppInfo = AppInfo {
     exe: "HeMiLauncher.exe",
     kind: Kind::App,
     line: (
-        "Installs and updates the HeMi apps",
-        "Instaluje a aktualizuje aplikace HeMi",
+        "Installs the HeMi apps in one click and keeps them up to date",
+        "Instaluje aplikace HeMi jedním klikem a udržuje je aktuální",
     ),
     icon: include_bytes!("../assets/apps/hemilauncher.rgba"),
     plain_exe: false,

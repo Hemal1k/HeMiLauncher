@@ -6,128 +6,364 @@ HeMi Launcher is written in Rust and uses the following libraries (crates.io). A
 Where a library offers a choice of licences ("A OR B"), HeMi Launcher uses it under the MIT licence where offered.
 
 HeMi Launcher does not ship the fonts Segoe UI Variable and Segoe Fluent Icons – it loads them from Windows
-(C:\Windows\Fonts). The default fonts of egui (epaint_default_fonts) are under OFL-1.1 and the Ubuntu Font Licence 1.0.
+(C:\Windows\Fonts). The icons of gpui-kit-assets are Lucide icons (https://lucide.dev), under the ISC Licence
+(parts derived from Feather under the MIT Licence).
 HTTPS goes through the TLS of Windows (SChannel); the launcher talks only to GitHub.
 
 Library                                Licence
 -------------------------------------- ----------------------------------------
-accesskit v0.25.2                      MIT OR Apache-2.0
+accesskit v0.24.1                      MIT OR Apache-2.0
+accesskit_consumer v0.38.0             MIT OR Apache-2.0
+accesskit_windows v0.34.0              MIT OR Apache-2.0
 adler2 v2.0.1                          0BSD OR MIT OR Apache-2.0
-ahash v0.8.12                          MIT OR Apache-2.0
+aho-corasick v1.1.5                    Unlicense OR MIT
+annotate-snippets v0.12.18             MIT OR Apache-2.0
+anstyle v1.0.15                        MIT OR Apache-2.0
+anyhow v1.0.105                        MIT OR Apache-2.0
+arc-swap v1.9.5                        MIT OR Apache-2.0
+arraydeque v0.5.1                      MIT/Apache-2.0
+arrayref v0.3.9                        BSD-2-Clause
 arrayvec v0.7.8                        MIT OR Apache-2.0
+async-channel v2.5.0                   Apache-2.0 OR MIT
+async-executor v1.14.1                 Apache-2.0 OR MIT
+async-fs v2.3.0                        Apache-2.0 OR MIT
+async-io v2.6.0                        Apache-2.0 OR MIT
+async-lock v3.5.0                      Apache-2.0 OR MIT
+async-net v2.0.0                       Apache-2.0 OR MIT
+async-process v2.6.0                   Apache-2.0 OR MIT
+async-task v4.8.0                      Apache-2.0 OR MIT
+atomic-waker v1.1.2                    Apache-2.0 OR MIT
+backtrace v0.3.77                      MIT OR Apache-2.0
+base62 v2.2.6                          MIT
 base64 v0.23.1                         MIT OR Apache-2.0
 base64ct v1.8.3                        Apache-2.0 OR MIT
+bit_field v0.10.4                      MIT OR Apache-2.0
+bitflags v1.3.2                        MIT/Apache-2.0
 bitflags v2.13.2                       MIT OR Apache-2.0
 block-buffer v0.10.4                   MIT OR Apache-2.0
+block-buffer v0.12.2                   MIT OR Apache-2.0
+blocking v1.7.0                        Apache-2.0 OR MIT
+bstr v1.14.0                           MIT OR Apache-2.0
 bumpalo v3.20.4                        MIT OR Apache-2.0
 bytemuck v1.25.2                       Zlib OR Apache-2.0 OR MIT
 bytemuck_derive v1.12.1                Zlib OR Apache-2.0 OR MIT
+byteorder v1.5.1                       Unlicense OR MIT
 byteorder-lite v0.1.0                  Unlicense OR MIT
 bytes v1.12.1                          MIT
 cfg-if v1.0.5                          MIT OR Apache-2.0
-color v0.3.3                           Apache-2.0 OR MIT
+color_quant v1.1.0                     MIT
+concurrent-queue v2.5.0                Apache-2.0 OR MIT
+const-oid v0.10.3                      Apache-2.0 OR MIT
 constant_time_eq v0.6.2                CC0-1.0 OR MIT-0 OR Apache-2.0
+convert_case v0.10.0                   MIT
+core_detect v1.0.0                     MIT/Apache-2.0
 cpufeatures v0.2.17                    MIT OR Apache-2.0
+cpufeatures v0.3.2                     MIT OR Apache-2.0
 crc32fast v1.5.5                       MIT OR Apache-2.0
+crossbeam-deque v0.8.8                 MIT OR Apache-2.0
+crossbeam-epoch v0.9.21                MIT OR Apache-2.0
+crossbeam-utils v0.8.23                MIT OR Apache-2.0
 crypto-common v0.1.7                   MIT OR Apache-2.0
-cursor-icon v1.2.0                     MIT OR Apache-2.0 OR Zlib
+crypto-common v0.2.2                   MIT OR Apache-2.0
+data-url v0.3.2                        MIT OR Apache-2.0
 der v0.8.3                             Apache-2.0 OR MIT
+derive_more v2.1.1                     MIT
+derive_more-impl v2.1.1                MIT
 digest v0.10.7                         MIT OR Apache-2.0
-document-features v0.2.12              MIT OR Apache-2.0
-dpi v0.1.2                             Apache-2.0 AND MIT
-ecolor v0.37.0                         MIT OR Apache-2.0
-eframe v0.37.0                         MIT OR Apache-2.0
-egui v0.37.0                           MIT OR Apache-2.0
-egui-winit v0.37.0                     MIT OR Apache-2.0
-egui_glow v0.37.0                      MIT OR Apache-2.0
+digest v0.11.3                         MIT OR Apache-2.0
+dirs v6.0.0                            MIT OR Apache-2.0
+dirs-sys v0.5.0                        MIT OR Apache-2.0
+displaydoc v0.2.7                      MIT OR Apache-2.0
+dunce v1.0.5                           CC0-1.0 OR MIT-0 OR Apache-2.0
+dyn-clone v1.0.20                      MIT OR Apache-2.0
 either v1.19.0                         MIT OR Apache-2.0
-emath v0.37.0                          MIT OR Apache-2.0
-epaint v0.37.0                         MIT OR Apache-2.0
-epaint_default_fonts v0.37.0           (MIT OR Apache-2.0) AND OFL-1.1 AND Ubuntu-font-1.0
+encoding_rs v0.8.44                    (Apache-2.0 OR MIT) AND BSD-3-Clause
+encoding_rs_io v0.1.8                  MIT OR Apache-2.0
+enum-iterator v2.3.0                   0BSD
+enum-iterator-derive v1.5.0            0BSD
+enumn v0.1.14                          MIT OR Apache-2.0
 equivalent v1.0.3                      Apache-2.0 OR MIT
+errno v0.3.15                          MIT OR Apache-2.0
+etagere v0.2.15                        MIT/Apache-2.0
 euclid v0.22.14                        MIT OR Apache-2.0
+event-listener v5.4.2                  Apache-2.0 OR MIT
+event-listener-strategy v0.5.4         Apache-2.0 OR MIT
+exr v1.74.3                            BSD-3-Clause
+fastrand v2.5.0                        Apache-2.0 OR MIT
+fax v0.2.7                             MIT
 fdeflate v0.3.7                        MIT OR Apache-2.0
-fearless_simd v0.4.1                   Apache-2.0 OR MIT
 flate2 v1.1.11                         MIT OR Apache-2.0
+float-cmp v0.9.0                       MIT
+fluent-uri v0.1.4                      MIT
+flume v0.12.0                          Apache-2.0/MIT
 foldhash v0.2.0                        Zlib
 font-types v0.12.7                     MIT OR Apache-2.0
+fontdb v0.24.0                         MIT
+form_urlencoded v1.2.3                 MIT OR Apache-2.0
+futf v0.1.5                            MIT / Apache-2.0
+futures v0.3.34                        MIT OR Apache-2.0
+futures-channel v0.3.34                MIT OR Apache-2.0
+futures-core v0.3.34                   MIT OR Apache-2.0
+futures-executor v0.3.34               MIT OR Apache-2.0
+futures-io v0.3.34                     MIT OR Apache-2.0
+futures-lite v2.7.0                    Apache-2.0 OR MIT
+futures-macro v0.3.34                  MIT OR Apache-2.0
+futures-sink v0.3.34                   MIT OR Apache-2.0
+futures-task v0.3.34                   MIT OR Apache-2.0
+futures-util v0.3.34                   MIT OR Apache-2.0
 generic-array v0.14.7                  MIT
+getrandom v0.3.4                       MIT OR Apache-2.0
 getrandom v0.4.3                       MIT OR Apache-2.0
-glow v0.17.0                           MIT OR Apache-2.0 OR Zlib
-glutin v0.32.3                         Apache-2.0
-glutin-winit v0.5.0                    MIT
-glutin_egl_sys v0.7.1                  Apache-2.0
-glutin_wgl_sys v0.6.1                  Apache-2.0
-guillotiere v0.7.0                     MIT/Apache-2.0
+gif v0.14.2                            MIT OR Apache-2.0
+glob v0.3.4                            MIT OR Apache-2.0
+globset v0.4.22                        Unlicense OR MIT
+globwalk v0.8.1                        MIT
+gpui v0.3.0                            Apache-2.0
+gpui-base v1.0.0                       Apache-2.0
+gpui-component v1.0.0                  Apache-2.0
+gpui-component-macros v1.0.0           Apache-2.0
+gpui-kit v1.0.0                        Apache-2.0
+gpui-kit-assets v1.0.0                 Apache-2.0
+gpui-macros v0.3.0                     Apache-2.0
+gpui-pre-macros v0.3.16                Apache-2.0
+gpui_derive_refineable v0.3.0          Apache-2.0
+gpui_http_client v0.3.0                Apache-2.0
+gpui_platform v0.3.0                   Apache-2.0
+gpui_platform_windows v0.3.0           Apache-2.0
+gpui_refineable v0.3.0                 Apache-2.0
+gpui_renderer_d3d11 v0.3.0             Apache-2.0
+gpui_scheduler v0.3.0                  Apache-2.0
+gpui_shared_string v0.3.0              Apache-2.0
+gpui_sum_tree v0.3.0                   Apache-2.0
+gpui_util v0.3.0                       Apache-2.0
+granit-parser v1.3.0                   MIT OR Apache-2.0
+half v2.7.1                            MIT OR Apache-2.0
 harfrust v0.12.0                       MIT
+hash32 v0.3.1                          MIT OR Apache-2.0
+hashbrown v0.16.1                      MIT OR Apache-2.0
 hashbrown v0.17.1                      MIT OR Apache-2.0
+heapless v0.9.4                        MIT OR Apache-2.0
+heck v0.5.0                            MIT OR Apache-2.0
+html5ever v0.27.0                      MIT OR Apache-2.0
 http v1.5.0                            MIT OR Apache-2.0
+http-body v1.1.0                       MIT
 httparse v1.10.1                       MIT OR Apache-2.0
+hybrid-array v0.4.16                   MIT OR Apache-2.0
+icu_collections v2.4.0                 Unicode-3.0
+icu_locale_core v2.4.0                 Unicode-3.0
+icu_locale_fallback v2.4.0             Unicode-3.0
+icu_locale_fallback_data v2.4.0        Unicode-3.0
+icu_normalizer v2.4.0                  Unicode-3.0
+icu_normalizer_data v2.4.0             Unicode-3.0
+icu_properties v2.4.0                  Unicode-3.0
+icu_properties_data v2.4.0             Unicode-3.0
+icu_provider v2.4.0                    Unicode-3.0
+icu_segmenter v2.4.0                   Unicode-3.0
+icu_segmenter_data v2.4.0              Unicode-3.0
+idna v1.1.0                            MIT OR Apache-2.0
+idna_adapter v1.2.2                    Apache-2.0 OR MIT
+ignore v0.4.35                         Unlicense OR MIT
 image v0.25.10                         MIT OR Apache-2.0
+image-webp v0.2.5                      MIT OR Apache-2.0
+imagesize v0.15.0                      MIT
 indexmap v2.14.2                       Apache-2.0 OR MIT
-itertools v0.15.0                      MIT OR Apache-2.0
+inventory v0.3.27                      MIT OR Apache-2.0
+itertools v0.11.0                      MIT OR Apache-2.0
+itertools v0.14.0                      MIT OR Apache-2.0
 itoa v1.0.19                           MIT OR Apache-2.0
+jiff v0.2.46                           Unlicense OR MIT
+jiff v1.1.1                            Unlicense OR MIT
+jiff-core v0.1.8                       Unlicense OR MIT
+jiff-core v1.1.1                       Unlicense OR MIT
+jiff-tzdb v0.1.10                      Unlicense OR MIT
+jiff-tzdb v1.0.0                       Unlicense OR MIT
+jiff-tzdb-platform v0.1.3              Unlicense OR MIT
+jiff-tzdb-platform v1.0.0              Unlicense OR MIT
 kurbo v0.13.1                          Apache-2.0 OR MIT
-libloading v0.8.9                      ISC
-linebender_resource_handle v0.1.1      Apache-2.0 OR MIT
-litrs v1.0.1                           MIT OR Apache-2.0
+lebe v0.5.3                            BSD-3-Clause
+libc v0.2.191                          MIT OR Apache-2.0
+libm v0.2.16                           MIT
+litemap v0.8.3                         Unicode-3.0
 lock_api v0.4.14                       MIT OR Apache-2.0
 log v0.4.35                            MIT OR Apache-2.0
+lsp-types v0.97.0                      MIT
+lyon_geom v1.0.20                      MIT OR Apache-2.0
+lyon_path v1.0.19                      MIT OR Apache-2.0
+mac v0.1.1                             MIT/Apache-2.0
+markdown v1.0.0                        MIT
+markup5ever v0.12.1                    MIT OR Apache-2.0
+markup5ever_rcdom v0.3.0               MIT OR Apache-2.0
 memchr v2.8.3                          Unlicense OR MIT
+memmap2 v0.9.12                        MIT OR Apache-2.0
+mime v0.3.18                           MIT OR Apache-2.0
+mime_guess v2.0.5                      MIT
 miniz_oxide v0.8.9                     MIT OR Zlib OR Apache-2.0
 miniz_oxide v0.9.1                     MIT OR Zlib OR Apache-2.0
 moxcms v0.8.1                          BSD-3-Clause OR Apache-2.0
+multiversion v0.8.1                    MIT OR Apache-2.0
+multiversion-macros v0.8.1             MIT OR Apache-2.0
+multiversion_no_op v1.0.0              Apache-2.0 OR MIT
 native-tls v0.2.18                     MIT OR Apache-2.0
+new_debug_unreachable v1.0.6           MIT
 nohash-hasher v0.2.0                   Apache-2.0 OR MIT
+normpath v1.5.2                        MIT OR Apache-2.0
+notify v9.0.0                          CC0-1.0
+notify-types v2.3.1                    MIT OR Apache-2.0
 num-traits v0.2.19                     MIT OR Apache-2.0
+num_cpus v1.17.0                       MIT OR Apache-2.0
 once_cell v1.21.4                      MIT OR Apache-2.0
+option-ext v0.2.0                      MPL-2.0
+parking v2.2.1                         Apache-2.0 OR MIT
 parking_lot v0.12.5                    MIT OR Apache-2.0
 parking_lot_core v0.9.12               MIT OR Apache-2.0
+paste v1.0.15                          MIT OR Apache-2.0
 pem-rfc7468 v1.0.0                     Apache-2.0 OR MIT
-peniko v0.6.1                          Apache-2.0 OR MIT
 percent-encoding v2.3.2                MIT OR Apache-2.0
+phf v0.11.3                            MIT
+phf_shared v0.11.3                     MIT
+pico-args v0.5.0                       MIT
+pin-project v1.1.13                    Apache-2.0 OR MIT
+pin-project-internal v1.1.13           Apache-2.0 OR MIT
 pin-project-lite v0.2.17               Apache-2.0 OR MIT
+piper v0.2.5                           MIT OR Apache-2.0
 png v0.18.1                            MIT OR Apache-2.0
+polling v3.11.0                        Apache-2.0 OR MIT
+pollster v0.4.0                        Apache-2.0/MIT
 polycool v0.4.0                        MIT OR Apache-2.0
+potential_utf v0.1.6                   Unicode-3.0
+ppv-lite86 v0.2.21                     MIT OR Apache-2.0
+precomputed-hash v0.1.1                MIT
+proc-macro-crate v3.5.0                MIT OR Apache-2.0
 proc-macro2 v1.0.107                   MIT OR Apache-2.0
 profiling v1.0.18                      MIT OR Apache-2.0
+profiling-procmacros v1.0.18           MIT OR Apache-2.0
 pxfm v0.1.30                           BSD-3-Clause OR Apache-2.0
+qoi v0.4.1                             MIT/Apache-2.0
+quick-error v2.0.1                     MIT/Apache-2.0
 quote v1.0.47                          MIT OR Apache-2.0
+rand v0.9.5                            MIT OR Apache-2.0
+rand_chacha v0.9.0                     MIT OR Apache-2.0
+rand_core v0.9.5                       MIT OR Apache-2.0
 raw-window-handle v0.6.2               MIT OR Apache-2.0 OR Zlib
+rayon v1.12.0                          MIT OR Apache-2.0
+rayon-core v1.13.0                     MIT OR Apache-2.0
 read-fonts v0.41.0                     MIT OR Apache-2.0
+ref-cast v1.0.27                       MIT OR Apache-2.0
+ref-cast-impl v1.0.27                  MIT OR Apache-2.0
+regex v1.13.2                          MIT OR Apache-2.0
+regex-automata v0.4.19                 MIT OR Apache-2.0
+regex-syntax v0.8.12                   MIT OR Apache-2.0
+resvg v0.49.0                          Apache-2.0 OR MIT
 rfd v0.18.0                            MIT
+rgb v0.8.53                            MIT
+ropey v2.0.0-beta.1                    MIT OR Apache-2.0
+roxmltree v0.21.3                      MIT OR Apache-2.0
+rust-embed v8.14.0                     MIT
+rust-embed-impl v8.14.0                MIT
+rust-embed-utils v8.14.0               MIT
+rust-i18n v4.2.4                       MIT
+rust-i18n-macro v4.2.4                 MIT
+rust-i18n-support v4.2.4               MIT
+rustc-demangle v0.1.28                 MIT/Apache-2.0
+rustc-hash v2.1.5                      Apache-2.0 OR MIT
+rustix v1.1.6                          Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
 rustls-pki-types v1.16.0               MIT OR Apache-2.0
+rustversion v1.0.23                    MIT OR Apache-2.0
+ryu v1.0.23                            Apache-2.0 OR BSL-1.0
+same-file v1.0.6                       Unlicense/MIT
 schannel v0.1.30                       MIT
+schemars v1.2.3                        MIT
+schemars_derive v1.2.3                 MIT
 scopeguard v1.2.0                      MIT OR Apache-2.0
-self_cell v1.3.0                       Apache-2.0 OR GPL-2.0-only
+seahash v4.1.0                         MIT
+serde v1.0.229                         MIT OR Apache-2.0
+serde-saphyr v1.3.0                    MIT OR Apache-2.0
 serde_core v1.0.229                    MIT OR Apache-2.0
+serde_derive v1.0.229                  MIT OR Apache-2.0
+serde_derive_internals v0.30.0         MIT OR Apache-2.0
 serde_json v1.0.154                    MIT OR Apache-2.0
+serde_repr v0.1.21                     MIT OR Apache-2.0
+serde_spanned v0.6.9                   MIT OR Apache-2.0
+serde_urlencoded v0.7.1                MIT/Apache-2.0
+sha1_smol v1.0.1                       BSD-3-Clause
 sha2 v0.10.9                           MIT OR Apache-2.0
+sha2 v0.11.3                           MIT OR Apache-2.0
+shellexpand v3.1.2                     MIT/Apache-2.0
 simd-adler32 v0.3.10                   MIT
+simdutf8 v0.1.5                        MIT OR Apache-2.0
+similar v2.7.0                         Apache-2.0
+simplecss v0.2.2                       Apache-2.0 OR MIT
+siphasher v1.0.5                       MIT OR Apache-2.0
 skrifa v0.44.0                         MIT OR Apache-2.0
+slab v0.4.12                           MIT
+slotmap v1.1.1                         Zlib
 smallvec v1.16.5                       MIT OR Apache-2.0
-smol_str v0.2.2                        MIT OR Apache-2.0
+smol v2.0.2                            Apache-2.0 OR MIT
+smol_str v0.3.7                        MIT OR Apache-2.0
+spin v0.10.1                           MIT
+spin v0.9.9                            MIT
+stable_deref_trait v1.2.1              MIT OR Apache-2.0
 static_assertions v1.1.0               MIT OR Apache-2.0
+str_indices v0.4.4                     MIT OR Apache-2.0
+strict-num v0.1.1                      MIT
+string_cache v0.8.9                    MIT OR Apache-2.0
+strum v0.28.0                          MIT
+strum_macros v0.28.0                   MIT
+svg_fmt v0.4.5                         MIT/Apache-2.0
+svgtypes v0.16.2                       Apache-2.0 OR MIT
 syn v2.0.119                           MIT OR Apache-2.0
 syn v3.0.10                            MIT OR Apache-2.0
+synstructure v0.14.0                   MIT
+sys-locale v0.3.2                      MIT OR Apache-2.0
+taffy v0.16.1                          MIT
+target-features v0.1.6                 MIT OR Apache-2.0
+tendril v0.4.3                         MIT/Apache-2.0
 thiserror v2.0.21                      MIT OR Apache-2.0
 thiserror-impl v2.0.21                 MIT OR Apache-2.0
+tiff v0.11.3                           MIT
+tiny-skia v0.12.0                      BSD-3-Clause
+tiny-skia-path v0.12.0                 BSD-3-Clause
+tinystr v0.8.5                         Unicode-3.0
+tinyvec v1.13.3                        Zlib OR Apache-2.0 OR MIT
+toml v0.8.23                           MIT OR Apache-2.0
+toml_datetime v0.6.11                  MIT OR Apache-2.0
+toml_datetime v1.1.3+spec-1.1.0        MIT OR Apache-2.0
+toml_edit v0.22.27                     MIT OR Apache-2.0
+toml_edit v0.25.19+spec-1.1.0          MIT OR Apache-2.0
+toml_parser v1.1.5+spec-1.1.0          MIT OR Apache-2.0
+toml_write v0.1.2                      MIT OR Apache-2.0
 tracing v0.1.44                        MIT
+tracing-attributes v0.1.32             MIT
 tracing-core v0.1.36                   MIT
+triomphe v0.1.17                       MIT OR Apache-2.0
+ttf-parser v0.25.1                     MIT OR Apache-2.0
 typed-path v0.13.0                     MIT OR Apache-2.0
 typenum v1.20.1                        MIT OR Apache-2.0
-unicode-general-category v1.1.0        Apache-2.0
+unicase v2.10.0                        MIT OR Apache-2.0
+unicode-bidi v0.3.18                   MIT OR Apache-2.0
+unicode-id v0.3.7                      MIT OR Apache-2.0
 unicode-ident v1.0.27                  (MIT OR Apache-2.0) AND Unicode-3.0
-unicode-properties v0.1.5              (MIT OR Apache-2.0) AND Unicode-3.0
+unicode-linebreak v0.1.5               Apache-2.0
+unicode-script v0.5.9                  MIT OR Apache-2.0
 unicode-segmentation v1.13.3           MIT OR Apache-2.0
+unicode-vo v0.1.0                      MIT/Apache-2.0
+unicode-width v0.2.3                   MIT OR Apache-2.0
 ureq v3.5.2                            MIT OR Apache-2.0
 ureq-proto v0.7.1                      MIT OR Apache-2.0
+url v2.5.9                             MIT OR Apache-2.0
+usvg v0.49.0                           Apache-2.0 OR MIT
+utf-8 v0.7.6                           MIT OR Apache-2.0
 utf8-zero v0.8.1                       MIT OR Apache-2.0
+utf8_iter v1.1.0                       Apache-2.0 OR MIT
+utf_types v1.0.0                       Apache-2.0 OR MIT
 uuid v1.29.2                           Apache-2.0 OR MIT
-vello_common v0.2.0                    Apache-2.0 OR MIT
-vello_cpu v0.2.0                       Apache-2.0 OR MIT
+waker-fn v1.2.0                        Apache-2.0 OR MIT
+walkdir v2.5.0                         Unlicense/MIT
 web-time v1.1.0                        MIT OR Apache-2.0
 webpki-root-certs v1.0.12              CDLA-Permissive-2.0
+weezl v0.1.12                          MIT OR Apache-2.0
+which v8.0.7                           MIT
+winapi-util v0.1.11                    Unlicense OR MIT
 windows v0.62.2                        MIT OR Apache-2.0
 windows-collections v0.3.2             MIT OR Apache-2.0
 windows-core v0.62.2                   MIT OR Apache-2.0
@@ -136,17 +372,32 @@ windows-implement v0.60.2              MIT OR Apache-2.0
 windows-interface v0.59.3              MIT OR Apache-2.0
 windows-link v0.2.1                    MIT OR Apache-2.0
 windows-numerics v0.3.1                MIT OR Apache-2.0
+windows-registry v0.6.1                MIT OR Apache-2.0
 windows-result v0.4.1                  MIT OR Apache-2.0
 windows-strings v0.5.1                 MIT OR Apache-2.0
-windows-sys v0.52.0                    MIT OR Apache-2.0
 windows-sys v0.61.2                    MIT OR Apache-2.0
-windows-targets v0.52.6                MIT OR Apache-2.0
 windows-threading v0.2.1               MIT OR Apache-2.0
-windows_aarch64_msvc v0.52.6           MIT OR Apache-2.0
-windows_x86_64_msvc v0.52.6            MIT OR Apache-2.0
-winit v0.30.13                         Apache-2.0
+winnow v0.7.15                         MIT
+winnow v1.0.5                          MIT
+writeable v0.6.4                       Unicode-3.0
+xml5ever v0.18.1                       MIT OR Apache-2.0
+xmlwriter v0.1.0                       MIT
+xxhash-rust v0.8.21                    BSL-1.0
+yoke v0.8.4                            Unicode-3.0
+yoke-derive v0.8.4                     Unicode-3.0
 zerocopy v0.8.63                       BSD-2-Clause OR Apache-2.0 OR MIT
+zerocopy-derive v0.8.63                BSD-2-Clause OR Apache-2.0 OR MIT
+zerofrom v0.1.8                        Unicode-3.0
+zerofrom-derive v0.1.8                 Unicode-3.0
 zeroize v1.9.1                         Apache-2.0 OR MIT
+zeroize_derive v1.5.0                  Apache-2.0 OR MIT
+zerotrie v0.2.5                        Unicode-3.0
+zerovec v0.11.9                        Unicode-3.0
+zerovec-derive v0.11.7                 Unicode-3.0
 zip v9.9.0                             MIT
+zlib-rs v0.6.8                         Zlib
 zmij v1.0.23                           MIT
 zopfli v0.8.4                          Apache-2.0
+zune-core v0.5.5                       MIT OR Apache-2.0 OR Zlib
+zune-inflate v0.2.55                   MIT OR Apache-2.0 OR Zlib
+zune-jpeg v0.5.17                      MIT OR Apache-2.0 OR Zlib

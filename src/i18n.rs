@@ -120,9 +120,8 @@ pub fn start_shared(own: u8) -> u8 {
     choice
 }
 
-/// Follows the shared language: a thread looks at the time of the file once a second; a change switches the texts and redraws.
-pub fn watch_shared(ctx: &eframe::egui::Context) {
-    let ctx = ctx.clone();
+/// Follows the shared language: a thread looks at the time of the file once a second; a change switches the texts (the window looks at choice() and redraws).
+pub fn watch_shared() {
     let _ = std::thread::Builder::new()
         .name("language".into())
         .spawn(move || {
@@ -136,7 +135,6 @@ pub fn watch_shared(ctx: &eframe::egui::Context) {
                 seen = now;
                 if let Some(c) = read_shared().filter(|&c| c != choice()) {
                     set(c);
-                    ctx.request_repaint();
                 }
             }
         });

@@ -35,8 +35,8 @@ jobs:
       # fixed versions: the same compiler and installer builder for every release (the ones release.ps1 is tried with)
       - name: Rust
         run: |
-          rustup toolchain install 1.99.1 --profile minimal --component clippy --target x86_64-pc-windows-msvc,aarch64-pc-windows-msvc
-          rustup default 1.99.1
+          rustup toolchain install 1.100.1 --profile minimal --component clippy --target x86_64-pc-windows-msvc,aarch64-pc-windows-msvc
+          rustup default 1.100.1
 
       # Inno Setup 6.7.1 without Chocolatey: the one the runner has, else the installer of its author (GitHub release of
       # jrsoftware/issrc) – run only when its SHA256 matches

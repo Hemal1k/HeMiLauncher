@@ -1,11 +1,10 @@
 //! The icon of HeMi Launcher in the notification area (also in the one of HeMiDock, which hosts the icons of the apps):
 //! a click opens the window, the right click offers Open / Check for updates / Quit. Its own thread with a hidden window
-//! for the messages of the icon; the window of the app is shown and hidden from here directly (a hidden egui window
-//! does not run its loop).
+//! for the messages of the icon; the window of the app is shown and hidden from here directly (Win32 calls on its
+//! window handle).
 
 use crate::i18n::tr;
 use crate::reg::wide;
-use eframe::egui;
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use std::sync::mpsc::Sender;
@@ -35,16 +34,13 @@ static MAIN: AtomicIsize = AtomicIsize::new(0);
 /// Quit from the menu: the window really closes (not into the notification area).
 pub static QUITTING: AtomicBool = AtomicBool::new(false);
 static EVENTS: OnceLock<Mutex<Sender<Event>>> = OnceLock::new();
-static CTX: OnceLock<egui::Context> = OnceLock::new();
 static TIP: Mutex<String> = Mutex::new(String::new());
 
 fn send(e: Event) {
     if let Some(tx) = EVENTS.get() {
         let _ = tx.lock().unwrap().send(e);
     }
-    if let Some(ctx) = CTX.get() {
-        ctx.request_repaint();
-    }
+    crate::watch::DIRTY.store(true, Ordering::Relaxed);
 }
 
 /// The window of the app (null before it exists).
@@ -70,12 +66,17 @@ pub fn show_main() {
         );
         SetForegroundWindow(h);
     }
-    if let Some(ctx) = CTX.get() {
-        ctx.request_repaint();
-    }
+    crate::watch::DIRTY.store(true, Ordering::Relaxed);
 }
 
 /// The window of the app hidden (the icon stays).
+/// The window of the app is on the screen (not hidden in the notification area, not minimized).
+pub fn visible() -> bool {
+    let h = MAIN.load(Ordering::Relaxed) as HWND;
+    // SAFETY: the window of the app (or null, then false); only its handle is passed.
+    !h.is_null() && unsafe { IsWindowVisible(h) != 0 && IsIconic(h) == 0 }
+}
+
 pub fn hide_main() {
     let h = MAIN.load(Ordering::Relaxed) as HWND;
     if !h.is_null() {
@@ -214,11 +215,8 @@ unsafe fn menu(hwnd: HWND) {
             2 => send(Event::Check),
             3 => {
                 QUITTING.store(true, Ordering::Relaxed);
+                // the window ends the app when it gets this
                 send(Event::Quit);
-                if let Some(ctx) = CTX.get() {
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-                }
-                show_main();
             }
             _ => {}
         }
@@ -256,9 +254,8 @@ pub fn wake(check: bool) {
 }
 
 /// Starts the icon on its own thread.
-pub fn start(main_hwnd: isize, ctx: egui::Context, events: Sender<Event>, tip: &str) {
+pub fn start(main_hwnd: isize, events: Sender<Event>, tip: &str) {
     MAIN.store(main_hwnd, Ordering::Relaxed);
-    let _ = CTX.set(ctx);
     let _ = EVENTS.set(Mutex::new(events));
     *TIP.lock().unwrap() = tip.to_string();
     // SAFETY: the class and the window are made on this thread, which then runs their message loop; the names are

@@ -1,4 +1,4 @@
-// Embeds the icon, the version info and the manifest into HeMiLauncher.exe.
+// Embeds the icon and the version info into HeMiLauncher.exe.
 fn main() {
     println!("cargo:rerun-if-changed=assets");
     println!("cargo:rerun-if-changed=src");
@@ -10,28 +10,7 @@ fn main() {
         .set("FileDescription", "HeMiLauncher")
         .set("ProductName", "HeMiLauncher")
         .set("CompanyName", "HeMi")
-        .set("LegalCopyright", "© Richard Hemala")
-        .set_manifest(
-            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
-    <application>
-      <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}"/>
-    </application>
-  </compatibility>
-  <application xmlns="urn:schemas-microsoft-com:asm.v3">
-    <windowsSettings>
-      <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2</dpiAwareness>
-      <longPathAware xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">true</longPathAware>
-    </windowsSettings>
-  </application>
-  <dependency>
-    <dependentAssembly>
-      <assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0"
-        processorArchitecture="*" publicKeyToken="6595b64144ccf1df" language="*"/>
-    </dependentAssembly>
-  </dependency>
-</assembly>"#,
-        );
+        .set("LegalCopyright", "© Richard Hemala");
+    // the manifest (PerMonitorV2, Common Controls 6) comes from gpui (a second one would be a duplicate resource)
     res.compile().expect("resources");
 }

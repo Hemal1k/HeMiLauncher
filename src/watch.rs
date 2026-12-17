@@ -1,5 +1,5 @@
 //! The state all threads of the launcher share (the window reads it at each frame) and the watcher: it looks for new
-//! versions after the start and every few hours – also with the window hidden, when egui does not run –, writes
+//! versions after the start and every few hours – also with the window hidden –, writes
 //! updates.txt for the other HeMi apps, tells about new versions with a notification and installs them when asked.
 
 use crate::catalog::{self, LAUNCHER};
@@ -7,8 +7,8 @@ use crate::github::Release;
 use crate::i18n::{plural, tr};
 use crate::jobs::{self, Releases};
 use crate::settings::Settings;
-use eframe::egui;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
@@ -43,10 +43,12 @@ pub struct State {
 
 pub type Shared = Arc<Mutex<State>>;
 
+/// Something changed for the window (the window looks at it often and redraws).
+pub static DIRTY: AtomicBool = AtomicBool::new(false);
+
 pub struct Ctx {
     pub state: Shared,
     pub settings: Arc<Mutex<Settings>>,
-    pub egui: egui::Context,
 }
 
 impl Clone for Ctx {
@@ -54,14 +56,13 @@ impl Clone for Ctx {
         Ctx {
             state: self.state.clone(),
             settings: self.settings.clone(),
-            egui: self.egui.clone(),
         }
     }
 }
 
 impl Ctx {
     pub fn repaint(&self) {
-        self.egui.request_repaint();
+        DIRTY.store(true, Ordering::Relaxed);
     }
 
     fn message(&self, text: String, ok: bool) {

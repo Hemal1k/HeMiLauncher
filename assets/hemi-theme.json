@@ -1,0 +1,48 @@
+{
+  "name": "HeMi",
+  "author": "HeMi",
+  "themes": [
+    {
+      "name": "HeMi Light",
+      "mode": "light",
+      "font.family": "Segoe UI Variable Text",
+      "font.size": 14,
+      "radius": 8,
+      "radius.lg": 10,
+      "colors": {
+        "background": "#00000000",
+        "primary.background": "#005FB8",
+        "primary.hover.background": "#1A6FC0",
+        "primary.active.background": "#004C93",
+        "primary.foreground": "#FFFFFF",
+        "ring": "#005FB8",
+        "popover.background": "#F9F9F9",
+        "popover.foreground": "#1A1A1A",
+        "border": "#0000001A",
+        "muted.foreground": "#5C5C5C",
+        "scrollbar.thumb.background": "#00000072"
+      }
+    },
+    {
+      "name": "HeMi Dark",
+      "mode": "dark",
+      "font.family": "Segoe UI Variable Text",
+      "font.size": 14,
+      "radius": 8,
+      "radius.lg": 10,
+      "colors": {
+        "background": "#00000000",
+        "primary.background": "#4CC2FF",
+        "primary.hover.background": "#47B1E8",
+        "primary.active.background": "#42A1D2",
+        "primary.foreground": "#000000",
+        "ring": "#4CC2FF",
+        "popover.background": "#2C2C2C",
+        "popover.foreground": "#FFFFFF",
+        "border": "#00000047",
+        "muted.foreground": "#CFCFCF",
+        "scrollbar.thumb.background": "#FFFFFF8B"
+      }
+    }
+  ]
+}

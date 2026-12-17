@@ -315,35 +315,9 @@ impl LauncherApp {
                 if check.show(ui, &p).clicked() {
                     acts.push(Action::Check);
                 }
-                // when it last looked (the state of each app is in its card)
+                // the state and "Update all" are in the summary card on top of the apps
                 if st.checking {
-                    ui.label(
-                        RichText::new(tr("Checking…", "Kontroluji…"))
-                            .size(12.0)
-                            .color(p.text2),
-                    );
                     ui.add(egui::Spinner::new().size(14.0).color(p.accent_text));
-                } else if let Some(t) = st.checked {
-                    ui.label(RichText::new(ago(t)).size(12.0).color(p.text3));
-                }
-                // always there; it works when something has a new version
-                let ups = self.app_updates(st);
-                let any = !ups.is_empty() || launcher_newer(st);
-                ui.add_space(8.0);
-                let tip = if !any {
-                    tr("Everything is up to date", "Vše je aktuální")
-                } else {
-                    tr(
-                        "Installs every new version",
-                        "Nainstaluje všechny nové verze",
-                    )
-                };
-                let all = Btn::new(tr("Update all", "Aktualizovat vše"))
-                    .accent()
-                    .enabled(any && st.busy.is_empty())
-                    .tip(tip);
-                if all.show(ui, &p).clicked() {
-                    acts.push(Action::UpdateAll);
                 }
             });
         });
@@ -511,42 +485,28 @@ impl LauncherApp {
         ui.add_space(14.0);
         // one grid of all of them (the whole of it in the window – the user, 2026-11-24): the apps of Windows first,
         // HeMiTube (an extension for the browser) on the last place – no section "Other" any more
-        let mut apps: Vec<&'static AppInfo> = APPS.iter().filter(|a| a.kind != Kind::Extension).collect();
+        let mut apps: Vec<&'static AppInfo> =
+            APPS.iter().filter(|a| a.kind != Kind::Extension).collect();
         apps.extend(APPS.iter().filter(|a| a.kind == Kind::Extension));
-        section(ui, &self.p, tr("Apps", "Aplikace"));
-        self.cards(ui, &apps, st, acts);
-    }
-
-    /// Cards in a grid, as on the website: as many columns as fit (at least 300 px each).
-    fn cards(
-        &self,
-        ui: &mut egui::Ui,
-        list: &[&'static AppInfo],
-        st: &State,
-        acts: &mut Vec<Action>,
-    ) {
-        let gap = 10.0;
-        let w = ui.available_width();
-        let cols = (((w + gap) / (300.0 + gap)).floor() as usize).clamp(1, 3);
-        let cw = (w - gap * (cols - 1) as f32) / cols as f32;
-        for chunk in list.chunks(cols) {
-            ui.horizontal_top(|ui| {
-                ui.spacing_mut().item_spacing.x = gap;
-                for a in chunk {
-                    ui.allocate_ui_with_layout(vec2(cw, 0.0), Layout::top_down(Align::Min), |ui| {
-                        ui.set_width(cw);
-                        self.app_card(ui, a, st, acts);
-                    });
-                }
-            });
-            ui.add_space(gap);
+        // the overview (the user, 2026-12-17: for the squarer window): the state of the updates on top, then the apps
+        // on this PC and the others, one row each
+        self.summary(ui, st, acts);
+        ui.add_space(14.0);
+        let (here, more): (Vec<_>, Vec<_>) =
+            apps.iter().partition(|a| self.current(a.id).is_some());
+        if !here.is_empty() {
+            section(ui, &self.p, tr("On this PC", "Na tomto PC"));
+            self.rows(ui, &here, st, acts);
+            ui.add_space(6.0);
+        }
+        if !more.is_empty() {
+            section(ui, &self.p, tr("More apps", "Další aplikace"));
+            self.rows(ui, &more, st, acts);
         }
     }
 
-    /// One app as a card of the website: icon, name and what it is on this PC, the version, what it does, and the
-    /// buttons (install / portable / update / open, what's new, GitHub, uninstall).
-    fn app_card(&self, ui: &mut egui::Ui, a: &'static AppInfo, st: &State, acts: &mut Vec<Action>) {
-        let p = self.p;
+    /// What an app is on this PC and what GitHub has of it.
+    fn card_info<'a>(&self, a: &'static AppInfo, st: &'a State) -> CardInfo<'a> {
         let installed = self.installed.get(a.id).cloned().flatten();
         // the portable version counts only when the app is not installed
         let portable = if installed.is_none() {
@@ -569,189 +529,534 @@ impl LauncherApp {
         let in_browser = kind == Kind::Extension
             && portable.is_some()
             && crate::browsers::loaded(&catalog::extension_base().join(a.id));
-        let frame = egui::Frame::new()
+        CardInfo {
+            installed,
+            portable,
+            have,
+            release,
+            kind,
+            update,
+            in_browser,
+        }
+    }
+
+    /// "Installed · up to date": where it is on this PC and the state of its updates, in two colours.
+    fn who_line(&self, i: &CardInfo) -> egui::text::LayoutJob {
+        let p = self.p;
+        let (installed, portable, have, release, kind, update, in_browser) = (
+            &i.installed,
+            &i.portable,
+            &i.have,
+            i.release,
+            i.kind,
+            i.update,
+            i.in_browser,
+        );
+        let _ = (installed, portable, have, release, kind, update, in_browser);
+        let who = match (&installed, &portable) {
+            (Some(i), _) if i.all_users => tr(
+                "Installed for all users",
+                "Nainstalováno pro všechny uživatele",
+            ),
+            (Some(_), _) => tr("Installed", "Nainstalováno"),
+            (None, Some(_)) if in_browser => tr("In the browser", "V prohlížeči"),
+            (None, Some(_)) if kind == Kind::Extension => tr("Unpacked", "Rozbaleno"),
+            (None, Some(_)) => "Portable",
+            _ if kind == Kind::Extension => tr("Browser extension", "Rozšíření prohlížeče"),
+            _ if kind == Kind::Tool => tr(
+                "One program, no installation",
+                "Jeden program, bez instalace",
+            ),
+            _ => tr("Not installed", "Nenainstalováno"),
+        };
+        // the state of its updates, right in the card
+        let (state, color) = if have.is_some() && update {
+            (tr("A new version", "Nová verze"), p.accent_text)
+        } else if have.is_some() && release.is_some() {
+            (tr("up to date", "aktuální"), p.success)
+        } else {
+            ("", p.text3)
+        };
+        // one label of two colours ("Installed · up to date")
+        let mut job = egui::text::LayoutJob::default();
+        let fmt = |c| egui::TextFormat {
+            font_id: theme::body(12.0),
+            color: c,
+            ..Default::default()
+        };
+        job.append(who, 0.0, fmt(p.text3));
+        if !state.is_empty() {
+            job.append(" · ", 0.0, fmt(p.text3));
+            job.append(state, 0.0, fmt(color));
+        }
+        job
+    }
+
+    /// The version on this PC (or "this → the new one"), else the one on GitHub.
+    fn version_text(&self, i: &CardInfo) -> (String, egui::Color32) {
+        let p = self.p;
+        let (installed, portable, have, release, kind, update, in_browser) = (
+            &i.installed,
+            &i.portable,
+            &i.have,
+            i.release,
+            i.kind,
+            i.update,
+            i.in_browser,
+        );
+        let _ = (installed, portable, have, release, kind, update, in_browser);
+        let (text, color) = match (&have, release) {
+            (Some(v), Some(r)) if update => (format!("{v} → {}", r.version), p.accent_text),
+            (Some(v), _) => (v.clone(), p.text2),
+            (None, Some(r)) => (r.version.clone(), p.text3),
+            (None, None) => (String::new(), p.text3),
+        };
+        (text, color)
+    }
+
+    /// The main buttons of an app (install / portable / update / open / add to browser), left to right.
+    fn main_buttons(
+        &self,
+        ui: &mut egui::Ui,
+        a: &'static AppInfo,
+        i: &CardInfo,
+        acts: &mut Vec<Action>,
+    ) {
+        let p = self.p;
+        let (installed, portable, have, release, kind, update, in_browser) = (
+            &i.installed,
+            &i.portable,
+            &i.have,
+            i.release,
+            i.kind,
+            i.update,
+            i.in_browser,
+        );
+        let _ = (installed, portable, have, release, kind, update, in_browser);
+        if portable.is_some() && kind == Kind::App {
+            // only the portable version on this PC: Install stays, the Portable button becomes Open (or Update)
+            let tip = tr(
+                "Installs it on this PC; the portable version stays where it is",
+                "Nainstaluje ji do PC; portable verze zůstane, kde je",
+            );
+            let install = Btn::new(tr("Install", "Nainstalovat"))
+                .enabled(release.is_some())
+                .tip(tip);
+            let install = if update { install } else { install.accent() };
+            if install.show(ui, &p).clicked() {
+                acts.push(Action::Install(a.id));
+            }
+            if update {
+                let tip = tr("Updates the portable version", "Aktualizuje portable verzi");
+                if Btn::new(tr("Update", "Aktualizovat"))
+                    .accent()
+                    .tip(tip)
+                    .show(ui, &p)
+                    .clicked()
+                {
+                    acts.push(Action::InstallPortable(a.id));
+                }
+            } else if Btn::new(tr("Open", "Otevřít"))
+                .tip(tr("Starts the portable version", "Spustí portable verzi"))
+                .show(ui, &p)
+                .clicked()
+            {
+                acts.push(Action::Open(a.id));
+            }
+        } else if have.is_some() && update {
+            if Btn::new(tr("Update", "Aktualizovat"))
+                .accent()
+                .show(ui, &p)
+                .clicked()
+            {
+                acts.push(if portable.is_some() {
+                    Action::InstallPortable(a.id)
+                } else {
+                    Action::Install(a.id)
+                });
+            }
+        } else if have.is_some() && kind == Kind::Extension && in_browser {
+            // loaded in a browser already: only the icons on the right
+        } else if have.is_some() && kind == Kind::Extension {
+            // the browser: one found – the guide opens there; more – a list to pick from
+            let browsers = crate::browsers::found();
+            let tip = tr(
+                "Opens a short guide in the browser: its extensions page and this folder to copy",
+                "Otevře v prohlížeči krátký návod: jeho stránku rozšíření a tuto složku ke zkopírování",
+            );
+            let resp = Btn::new(tr("Add to browser", "Přidat do prohlížeče"))
+                .accent()
+                .enabled(!browsers.is_empty())
+                .tip(tip)
+                .show(ui, &p);
+            if browsers.len() == 1 && resp.clicked() {
+                acts.push(Action::AddToBrowser(0));
+            } else if browsers.len() > 1 {
+                egui::Popup::menu(&resp).show(|ui| {
+                    for (i, b) in browsers.iter().enumerate() {
+                        if ui.button(b.name).clicked() {
+                            acts.push(Action::AddToBrowser(i));
+                            ui.close();
+                        }
+                    }
+                });
+            }
+        } else if have.is_some() {
+            if Btn::new(tr("Open", "Otevřít")).show(ui, &p).clicked() {
+                acts.push(Action::Open(a.id));
+            }
+        } else if kind == Kind::Extension {
+            let tip = tr(
+                r"Unpacks the extension into %AppData%\HeMi\HeMiTube; the browser then loads it (Load unpacked)",
+                r"Rozbalí rozšíření do %AppData%\HeMi\HeMiTube; prohlížeč ho pak načte (Načíst rozbalené)",
+            );
+            if Btn::new(tr("Download", "Stáhnout"))
+                .accent()
+                .enabled(release.is_some())
+                .tip(tip)
+                .show(ui, &p)
+                .clicked()
+            {
+                acts.push(Action::Install(a.id));
+            }
+        } else if kind == Kind::Tool {
+            // HeMiMizer while its latest release has no installer: the program alone
+            let b = Btn::new(tr("Download", "Stáhnout"))
+                .accent()
+                .enabled(release.is_some());
+            let tip = tr(
+                "Saves the program to the Downloads folder – best copied to a USB drive",
+                "Uloží program do složky Stažené soubory – nejlépe ho zkopíruj na USB disk",
+            );
+            if b.tip(tip).show(ui, &p).clicked() {
+                acts.push(Action::Install(a.id));
+            }
+        } else {
+            if Btn::new(tr("Install", "Nainstalovat"))
+                .accent()
+                .enabled(release.is_some())
+                .show(ui, &p)
+                .clicked()
+            {
+                acts.push(Action::Install(a.id));
+            }
+            let tip = if a.plain_exe {
+                // HeMiMizer: the one exe, e.g. to copy to a USB drive for a fresh Windows
+                tr(
+                    "Saves the program to the Downloads folder (or the folder set in Settings) – also good to copy to a USB drive",
+                    "Uloží program do složky Stažené soubory (nebo do složky z Nastavení) – hodí se i zkopírovat na USB disk",
+                )
+            } else {
+                tr(
+                    "Saves the portable version to the Downloads folder (or the folder set in Settings)",
+                    "Uloží portable verzi do složky Stažené soubory (nebo do složky z Nastavení)",
+                )
+            };
+            if Btn::new("Portable")
+                .enabled(release.is_some())
+                .tip(tip)
+                .show(ui, &p)
+                .clicked()
+            {
+                acts.push(Action::PickAndInstallPortable(a.id));
+            }
+        }
+    }
+
+    /// The small buttons of an app (what's new, folder, GitHub, remove), for a layout from right to left.
+    fn icon_buttons(
+        &self,
+        ui: &mut egui::Ui,
+        a: &'static AppInfo,
+        i: &CardInfo,
+        acts: &mut Vec<Action>,
+    ) {
+        let p = self.p;
+        let (installed, portable, have, release, kind, update, in_browser) = (
+            &i.installed,
+            &i.portable,
+            &i.have,
+            i.release,
+            i.kind,
+            i.update,
+            i.in_browser,
+        );
+        let _ = (installed, portable, have, release, kind, update, in_browser);
+        if installed.is_some()
+            && Btn::new("")
+                .icon(glyph::DELETE)
+                .subtle()
+                .tip(tr("Uninstall", "Odinstalovat"))
+                .show(ui, &p)
+                .clicked()
+        {
+            acts.push(Action::Uninstall(a.id));
+        }
+        if portable.is_some()
+            && Btn::new("")
+                .icon(glyph::DELETE)
+                .subtle()
+                .tip(match kind {
+                    Kind::Extension => tr(
+                        "Remove the unpacked extension (remove it in the browser too)",
+                        "Odstranit rozbalené rozšíření (odeber ho i v prohlížeči)",
+                    ),
+                    _ => tr("Remove the portable version", "Odstranit portable verzi"),
+                })
+                .show(ui, &p)
+                .clicked()
+        {
+            acts.push(Action::RemovePortable(a.id));
+        }
+        if self.github_button(ui) {
+            acts.push(Action::Url(format!("https://github.com/Hemal1k/{}", a.id)));
+        }
+        // the extension: its folder as an icon (a text button did not fit next to "Add to browser")
+        if kind == Kind::Extension && have.is_some() {
+            let tip = tr(
+                "Show folder – the browser loads it as an unpacked extension",
+                "Zobrazit složku – prohlížeč ji načte jako rozbalené rozšíření",
+            );
+            if Btn::new("")
+                .icon(glyph::FOLDER)
+                .subtle()
+                .tip(tip)
+                .show(ui, &p)
+                .clicked()
+            {
+                acts.push(Action::Open(a.id));
+            }
+        }
+        if release.is_some()
+            && Btn::new("")
+                .icon(glyph::NOTES)
+                .subtle()
+                .tip(tr("What's new", "Co je nového"))
+                .show(ui, &p)
+                .clicked()
+        {
+            acts.push(Action::Go(Page::Notes(a.id)));
+        }
+    }
+
+    /// What it does (or the last error).
+    fn what_line(&self, a: &'static AppInfo, st: &State) -> (String, egui::Color32) {
+        match st.errors.get(a.id) {
+            Some(e) => (short(e), self.p.critical),
+            None => (a.line().to_string(), self.p.text2),
+        }
+    }
+
+    /// The frame of a card: the line in the accent while it has a new version.
+    fn card_frame(&self, update: bool, margin: Margin) -> egui::Frame {
+        let p = self.p;
+        egui::Frame::new()
             .fill(p.card)
             .stroke(egui::Stroke::new(
                 1.0,
                 if update { p.accent } else { p.card_stroke },
             ))
             .corner_radius(crate::widgets::CARD_RADIUS)
-            .inner_margin(Margin {
-                left: 18,
-                right: 16,
-                top: 16,
-                bottom: 14,
-            });
-        frame.show(ui, |ui| {
+            .inner_margin(margin)
+    }
+
+    /// One app as a row: icon, name with the version, where it is, what it does; the buttons on the right (under it
+    /// in a narrow window).
+    fn app_row(&self, ui: &mut egui::Ui, a: &'static AppInfo, st: &State, acts: &mut Vec<Action>) {
+        let p = self.p;
+        let i = self.card_info(a, st);
+        let wide = ui.available_width() >= 600.0;
+        let margin = Margin {
+            left: 16,
+            right: 14,
+            top: 12,
+            bottom: 12,
+        };
+        self.card_frame(i.update, margin).show(ui, |ui| {
             ui.set_width(ui.available_width());
-            // the head: icon, name, where it is on this PC; the version on the right
-            ui.horizontal(|ui| {
-                self.icon(ui, a.id, 36.0);
-                ui.add_space(6.0);
+            let busy = st.busy.get(a.id);
+            // top aligned, the icon and the buttons moved to the middle of the three lines of text (about 58 high)
+            ui.horizontal_top(|ui| {
                 ui.vertical(|ui| {
-                    ui.spacing_mut().item_spacing.y = 0.0;
-                    ui.label(RichText::new(a.name).font(theme::semibold(16.0)).color(p.text));
-                    let who = match (&installed, &portable) {
-                        (Some(i), _) if i.all_users => tr("Installed for all users", "Nainstalováno pro všechny uživatele"),
-                        (Some(_), _) => tr("Installed", "Nainstalováno"),
-                        (None, Some(_)) if in_browser => tr("In the browser", "V prohlížeči"),
-                        (None, Some(_)) if kind == Kind::Extension => tr("Unpacked", "Rozbaleno"),
-                        (None, Some(_)) => "Portable",
-                        _ if kind == Kind::Extension => tr("Browser extension", "Rozšíření prohlížeče"),
-                        _ if kind == Kind::Tool => tr("One program, no installation", "Jeden program, bez instalace"),
-                        _ => tr("Not installed", "Nenainstalováno"),
-                    };
-                    // the state of its updates, right in the card
-                    let (state, color) = if have.is_some() && update {
-                        (tr("A new version", "Nová verze"), p.accent_text)
-                    } else if have.is_some() && release.is_some() {
-                        (tr("up to date", "aktuální"), p.success)
-                    } else {
-                        ("", p.text3)
-                    };
-                    // one label of two colours ("Installed · up to date")
+                    ui.add_space(9.0);
+                    self.icon(ui, a.id, 40.0);
+                });
+                ui.add_space(8.0);
+                // the text column: as wide as what is left of the buttons, kept from the last frame
+                let key = egui::Id::unique(("row-buttons", a.id));
+                let buttons_w: f32 = if wide {
+                    ui.ctx().data(|d| d.get_temp(key)).unwrap_or(220.0)
+                } else {
+                    0.0
+                };
+                let text_w = (ui.available_width() - buttons_w - 12.0).max(120.0);
+                ui.allocate_ui_with_layout(vec2(text_w, 0.0), Layout::top_down(Align::Min), |ui| {
+                    ui.set_width(text_w);
+                    ui.spacing_mut().item_spacing.y = 1.0;
+                    // the name and the version on one line (one label: no gap under it)
+                    let (text, color) = self.version_text(&i);
                     let mut job = egui::text::LayoutJob::default();
-                    let fmt = |c| egui::TextFormat { font_id: theme::body(12.0), color: c, ..Default::default() };
-                    job.append(who, 0.0, fmt(p.text3));
-                    if !state.is_empty() {
-                        job.append(" · ", 0.0, fmt(p.text3));
-                        job.append(state, 0.0, fmt(color));
-                    }
-                    ui.label(job);
-                });
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let (text, color) = match (&have, release) {
-                        (Some(v), Some(r)) if update => (format!("{v} → {}", r.version), p.accent_text),
-                        (Some(v), _) => (v.clone(), p.text2),
-                        (None, Some(r)) => (r.version.clone(), p.text3),
-                        (None, None) => (String::new(), p.text3),
+                    let name = egui::TextFormat {
+                        font_id: theme::semibold(15.0),
+                        color: p.text,
+                        ..Default::default()
                     };
-                    ui.label(RichText::new(text).size(13.0).color(color));
+                    job.append(a.name, 0.0, name);
+                    let version = egui::TextFormat {
+                        font_id: theme::body(12.0),
+                        color,
+                        ..Default::default()
+                    };
+                    job.append(&text, 8.0, version);
+                    ui.label(job);
+                    ui.label(self.who_line(&i));
+                    let (line, color) = self.what_line(a, st);
+                    ui.add(
+                        egui::Label::new(RichText::new(line).size(13.0).color(color)).truncate(),
+                    );
                 });
+                if wide {
+                    ui.vertical(|ui| {
+                        ui.add_space(13.0);
+                        ui.allocate_ui_with_layout(
+                            vec2(ui.available_width(), 32.0),
+                            Layout::right_to_left(Align::Center),
+                            |ui| {
+                                let start = ui.available_rect_before_wrap().max.x;
+                                if let Some(phase) = busy {
+                                    phase_ui(ui, &p, phase);
+                                } else {
+                                    self.icon_buttons(ui, a, &i, acts);
+                                    // the main buttons left to right, in the room they took last time
+                                    let w: f32 = ui
+                                        .ctx()
+                                        .data(|d| d.get_temp(egui::Id::unique(("row-main", a.id))))
+                                        .unwrap_or(0.0);
+                                    let inner = ui.allocate_ui_with_layout(
+                                        vec2(w, 32.0),
+                                        Layout::left_to_right(Align::Center),
+                                        |ui| {
+                                            ui.horizontal(|ui| self.main_buttons(ui, a, &i, acts))
+                                                .response
+                                                .rect
+                                                .width()
+                                        },
+                                    );
+                                    let used = inner.inner;
+                                    if (used - w).abs() > 0.5 {
+                                        ui.ctx().data_mut(|d| {
+                                            d.insert_temp(
+                                                egui::Id::unique(("row-main", a.id)),
+                                                used,
+                                            )
+                                        });
+                                        ui.ctx().request_repaint();
+                                    }
+                                }
+                                let taken = start - ui.min_rect().min.x;
+                                if (taken - buttons_w).abs() > 0.5 {
+                                    ui.ctx().data_mut(|d| d.insert_temp(key, taken));
+                                    ui.ctx().request_repaint();
+                                }
+                            },
+                        );
+                    });
+                }
             });
-            ui.add_space(8.0);
-            // what it does (or the last error), always two lines high so the cards of a row line up
-            let (line, color) = match st.errors.get(a.id) {
-                Some(e) => (short(e), p.critical),
-                None => (a.line().to_string(), p.text2),
-            };
-            let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), egui::Sense::hover());
-            let galley = ui.painter().layout(line, theme::body(13.0), color, r.width());
-            ui.painter().galley(r.min, galley, color);
-            // a new version: what is new in it, unfolded right in the card
-            if let (true, Some(rel)) = (have.is_some() && update, release) {
-                ui.add_space(4.0);
+            if !wide {
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    ui.set_min_height(32.0);
+                    if let Some(phase) = busy {
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            phase_ui(ui, &p, phase)
+                        });
+                        return;
+                    }
+                    self.main_buttons(ui, a, &i, acts);
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        self.icon_buttons(ui, a, &i, acts)
+                    });
+                });
+            }
+            if let (true, Some(rel)) = (i.have.is_some() && i.update, i.release) {
+                ui.add_space(6.0);
                 self.notes_fold(ui, a.id, rel, acts);
             }
-            ui.add_space(10.0);
-            // the buttons
+        });
+    }
+
+    /// The apps as rows, one under another.
+    fn rows(
+        &self,
+        ui: &mut egui::Ui,
+        list: &[&'static AppInfo],
+        st: &State,
+        acts: &mut Vec<Action>,
+    ) {
+        for a in list {
+            self.app_row(ui, a, st, acts);
+            ui.add_space(8.0);
+        }
+    }
+
+    /// The summary on top of the overview: everything up to date or how many new versions, with "Update all".
+    fn summary(&self, ui: &mut egui::Ui, st: &State, acts: &mut Vec<Action>) {
+        let p = self.p;
+        let ups = self.app_updates(st);
+        let any = !ups.is_empty() || launcher_newer(st);
+        let margin = Margin {
+            left: 18,
+            right: 16,
+            top: 14,
+            bottom: 14,
+        };
+        self.card_frame(any, margin).show(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
-                ui.set_min_height(32.0);
-                if let Some(phase) = st.busy.get(a.id) {
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| phase_ui(ui, &p, phase));
-                    return;
-                }
-                if portable.is_some() && kind == Kind::App {
-                    // only the portable version on this PC: Install stays, the Portable button becomes Open (or Update)
-                    let tip = tr("Installs it on this PC; the portable version stays where it is", "Nainstaluje ji do PC; portable verze zůstane, kde je");
-                    let install = Btn::new(tr("Install", "Nainstalovat")).enabled(release.is_some()).tip(tip);
-                    let install = if update { install } else { install.accent() };
-                    if install.show(ui, &p).clicked() {
-                        acts.push(Action::Install(a.id));
-                    }
-                    if update {
-                        let tip = tr("Updates the portable version", "Aktualizuje portable verzi");
-                        if Btn::new(tr("Update", "Aktualizovat")).accent().tip(tip).show(ui, &p).clicked() {
-                            acts.push(Action::InstallPortable(a.id));
-                        }
-                    } else if Btn::new(tr("Open", "Otevřít")).tip(tr("Starts the portable version", "Spustí portable verzi")).show(ui, &p).clicked() {
-                        acts.push(Action::Open(a.id));
-                    }
-                } else if have.is_some() && update {
-                    if Btn::new(tr("Update", "Aktualizovat")).accent().show(ui, &p).clicked() {
-                        acts.push(if portable.is_some() { Action::InstallPortable(a.id) } else { Action::Install(a.id) });
-                    }
-                } else if have.is_some() && kind == Kind::Extension && in_browser {
-                    // loaded in a browser already: only the icons on the right
-                } else if have.is_some() && kind == Kind::Extension {
-                    // the browser: one found – the guide opens there; more – a list to pick from
-                    let browsers = crate::browsers::found();
-                    let tip = tr("Opens a short guide in the browser: its extensions page and this folder to copy", "Otevře v prohlížeči krátký návod: jeho stránku rozšíření a tuto složku ke zkopírování");
-                    let resp = Btn::new(tr("Add to browser", "Přidat do prohlížeče")).accent().enabled(!browsers.is_empty()).tip(tip).show(ui, &p);
-                    if browsers.len() == 1 && resp.clicked() {
-                        acts.push(Action::AddToBrowser(0));
-                    } else if browsers.len() > 1 {
-                        egui::Popup::menu(&resp).show(|ui| {
-                            for (i, b) in browsers.iter().enumerate() {
-                                if ui.button(b.name).clicked() {
-                                    acts.push(Action::AddToBrowser(i));
-                                    ui.close();
-                                }
-                            }
-                        });
-                    }
-                } else if have.is_some() {
-                    if Btn::new(tr("Open", "Otevřít")).show(ui, &p).clicked() {
-                        acts.push(Action::Open(a.id));
-                    }
-                } else if kind == Kind::Extension {
-                    let tip = tr(
-                        r"Unpacks the extension into %AppData%\HeMi\HeMiTube; the browser then loads it (Load unpacked)",
-                        r"Rozbalí rozšíření do %AppData%\HeMi\HeMiTube; prohlížeč ho pak načte (Načíst rozbalené)",
-                    );
-                    if Btn::new(tr("Download", "Stáhnout")).accent().enabled(release.is_some()).tip(tip).show(ui, &p).clicked() {
-                        acts.push(Action::Install(a.id));
-                    }
-                } else if kind == Kind::Tool {
-                    // HeMiMizer while its latest release has no installer: the program alone
-                    let b = Btn::new(tr("Download", "Stáhnout")).accent().enabled(release.is_some());
-                    let tip = tr("Saves the program to the Downloads folder – best copied to a USB drive", "Uloží program do složky Stažené soubory – nejlépe ho zkopíruj na USB disk");
-                    if b.tip(tip).show(ui, &p).clicked() {
-                        acts.push(Action::Install(a.id));
-                    }
+                ui.set_min_height(44.0);
+                let (sign, color) = if any {
+                    (glyph::REFRESH, p.accent_text)
                 } else {
-                    if Btn::new(tr("Install", "Nainstalovat")).accent().enabled(release.is_some()).show(ui, &p).clicked() {
-                        acts.push(Action::Install(a.id));
-                    }
-                    let tip = if a.plain_exe {
-                        // HeMiMizer: the one exe, e.g. to copy to a USB drive for a fresh Windows
-                        tr(
-                            "Saves the program to the Downloads folder (or the folder set in Settings) – also good to copy to a USB drive",
-                            "Uloží program do složky Stažené soubory (nebo do složky z Nastavení) – hodí se i zkopírovat na USB disk",
+                    (glyph::COMPLETED, p.success)
+                };
+                ui.label(
+                    RichText::new(sign.to_string())
+                        .font(theme::icon(22.0))
+                        .color(color),
+                );
+                ui.add_space(10.0);
+                ui.vertical(|ui| {
+                    ui.spacing_mut().item_spacing.y = 1.0;
+                    let title = if any {
+                        format!(
+                            "{} {}",
+                            tr("New versions:", "Nové verze:"),
+                            ups.len() + usize::from(launcher_newer(st))
                         )
                     } else {
-                        tr("Saves the portable version to the Downloads folder (or the folder set in Settings)", "Uloží portable verzi do složky Stažené soubory (nebo do složky z Nastavení)")
+                        tr("Everything is up to date", "Vše je aktuální").to_string()
                     };
-                    if Btn::new("Portable").enabled(release.is_some()).tip(tip).show(ui, &p).clicked() {
-                        acts.push(Action::PickAndInstallPortable(a.id));
-                    }
-                }
+                    ui.label(
+                        RichText::new(title)
+                            .font(theme::semibold(16.0))
+                            .color(p.text),
+                    );
+                    let when = if st.checking {
+                        tr("Checking…", "Kontroluji…").to_string()
+                    } else {
+                        st.checked.map(ago).unwrap_or_default()
+                    };
+                    ui.label(RichText::new(when).size(12.0).color(p.text3));
+                });
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if installed.is_some() && Btn::new("").icon(glyph::DELETE).subtle().tip(tr("Uninstall", "Odinstalovat")).show(ui, &p).clicked() {
-                        acts.push(Action::Uninstall(a.id));
-                    }
-                    if portable.is_some()
-                        && Btn::new("").icon(glyph::DELETE).subtle().tip(match kind {
-                            Kind::Extension => tr("Remove the unpacked extension (remove it in the browser too)", "Odstranit rozbalené rozšíření (odeber ho i v prohlížeči)"),
-                            _ => tr("Remove the portable version", "Odstranit portable verzi"),
-                        })
-                        .show(ui, &p)
-                        .clicked()
-                    {
-                        acts.push(Action::RemovePortable(a.id));
-                    }
-                    if self.github_button(ui) {
-                        acts.push(Action::Url(format!("https://github.com/Hemal1k/{}", a.id)));
-                    }
-                    // the extension: its folder as an icon (a text button did not fit next to "Add to browser")
-                    if kind == Kind::Extension && have.is_some() {
-                        let tip = tr("Show folder – the browser loads it as an unpacked extension", "Zobrazit složku – prohlížeč ji načte jako rozbalené rozšíření");
-                        if Btn::new("").icon(glyph::FOLDER).subtle().tip(tip).show(ui, &p).clicked() {
-                            acts.push(Action::Open(a.id));
+                    if any {
+                        let all = Btn::new(tr("Update all", "Aktualizovat vše"))
+                            .accent()
+                            .enabled(st.busy.is_empty());
+                        if all.show(ui, &p).clicked() {
+                            acts.push(Action::UpdateAll);
                         }
-                    }
-                    if release.is_some() && Btn::new("").icon(glyph::NOTES).subtle().tip(tr("What's new", "Co je nového")).show(ui, &p).clicked() {
-                        acts.push(Action::Go(Page::Notes(a.id)));
                     }
                 });
             });
@@ -1194,7 +1499,8 @@ impl LauncherApp {
             .max(0.5);
         let work = work_area(self.hwnd).map(|(top, bottom)| (top / ppp, bottom / ppp));
         let max = work.map_or(f32::MAX, |(top, bottom)| bottom - top - frame);
-        let want = (now.y + extra).ceil().min(max).max(480.0);
+        // nearly square (the user, 2026-12-17): at most 820 high, the rest scrolls
+        let want = (now.y + extra).ceil().min(max.min(820.0)).max(480.0);
         self.fit_h = Some(want);
         if (want - now.y).abs() < 1.0 {
             return;
@@ -1657,4 +1963,15 @@ fn launcher_newer(st: &State) -> bool {
     st.releases
         .get(LAUNCHER.id)
         .is_some_and(|r| catalog::newer(&r.version, env!("CARGO_PKG_VERSION")))
+}
+
+/// What an app is on this PC and what GitHub has of it (one card or row).
+struct CardInfo<'a> {
+    installed: Option<Installed>,
+    portable: Option<catalog::Portable>,
+    have: Option<String>,
+    release: Option<&'a crate::github::Release>,
+    kind: Kind,
+    update: bool,
+    in_browser: bool,
 }

@@ -71,10 +71,10 @@ fn main() -> eframe::Result {
         viewport: egui::ViewportBuilder::default()
             .with_title("HeMi Launcher")
             .with_app_id("HeMiLauncher")
-            // everything at once (the user, 2026-11-24): three cards side by side, wide enough for all their buttons, and
-            // both rows of them (3 × 2 since HeMi Dark left, 2026-12-10) without scrolling; the height is then fitted to
-            // them after the first frames (app.rs, fit_height)
-            .with_inner_size([1180.0, 560.0])
+            // nearly square, as other apps open (the user, 2026-12-17; before: three cards side by side, 1180 wide): two
+            // cards side by side, all three rows of them without scrolling; the height is then fitted to them after the
+            // first frames (app.rs, fit_height); wider, it shows three columns again
+            .with_inner_size([800.0, 700.0])
             .with_min_inner_size([640.0, 480.0])
             .with_icon(icon)
             .with_visible(!hidden)

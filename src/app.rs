@@ -528,7 +528,12 @@ impl LauncherApp {
 
     fn apps_page(&self, st: &State, wide: bool, cx: &Context<Self>) -> Div {
         let p = self.p;
-        let mut page = div().w_full().flex().flex_col();
+        // the state of the updates with "Update all" on the very top (the user, 2026-12-17), then a new launcher
+        let mut page = div()
+            .w_full()
+            .flex()
+            .flex_col()
+            .child(self.summary(st, cx).mb(px(14.0)));
         if let Some(bar) = self.launcher_bar(st, cx) {
             page = page.child(bar);
         }
@@ -554,9 +559,7 @@ impl LauncherApp {
         let mut apps: Vec<&'static AppInfo> =
             APPS.iter().filter(|a| a.kind != Kind::Extension).collect();
         apps.extend(APPS.iter().filter(|a| a.kind == Kind::Extension));
-        // the overview (the user, 2026-12-17: for the squarer window): the state of the updates on top, then the apps
-        // on this PC and the others, one row each
-        page = page.child(self.summary(st, cx).mb(px(14.0)));
+        // the overview (the user, 2026-12-17: for the squarer window): the apps on this PC and the others, one row each
         let (here, more): (Vec<&AppInfo>, Vec<&AppInfo>) =
             apps.into_iter().partition(|a| self.current(a.id).is_some());
         if !here.is_empty() {

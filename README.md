@@ -81,7 +81,8 @@ runs the same script in `.github\workflows\release.yml` and gets the files attac
 | `src\notify.rs` | Windows notifications and `updates.txt` for the other apps. |
 | `src\settings.rs` | What it remembers, the start with Windows. |
 | `src\log.rs` | The log (Settings → Logging). |
-| `src\theme.rs`, `src\widgets.rs`, `src\i18n.rs`, `src\reg.rs` | The Windows 11 look in egui, two languages, the registry. |
+| `src\menu.rs` | The menu of the icon in the notification area, in the look of Windows 11. |
+| `src\theme.rs`, `src\ui.rs`, `src\i18n.rs`, `src\reg.rs` | The Windows 11 look in GPUI, two languages, the registry. |
 | `assets` | The icons and the notices of the components. |
 
 ## License

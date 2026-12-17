@@ -572,3 +572,84 @@ pub fn progress(p: &Palette, done: f32, width: f32) -> Div {
             )
         })
 }
+
+/// What a menu item does.
+pub type OnPick = std::rc::Rc<dyn Fn(&mut Window, &mut App)>;
+
+/// An item of a menu or a line between groups.
+pub enum MenuEntry {
+    Item { glyph: char, text: SharedString, pick: OnPick },
+    Line,
+}
+
+pub const MENU_WIDTH: f32 = 260.0;
+/// Room around the box of the menu for its shadow (its window is transparent there).
+pub const MENU_MARGIN: f32 = 12.0;
+const MENU_ROW: f32 = 34.0;
+const MENU_PAD: f32 = 4.0;
+
+/// The height of the box of a menu with these items.
+pub fn menu_height(items: &[MenuEntry]) -> f32 {
+    items
+        .iter()
+        .map(|i| if matches!(i, MenuEntry::Line) { 9.0 } else { MENU_ROW })
+        .sum::<f32>()
+        + 2.0 * MENU_PAD
+        + 2.0
+}
+
+/// The box of a menu in the look of Windows 11 (as the menus of HeMiDock and HeMiPad): rows of 34 with a glyph on
+/// the left, thin lines between groups, rounded corners and a shadow. A click on an item closes the menu first.
+pub fn menu_box(p: &Palette, items: &[MenuEntry], close: OnPick) -> Stateful<Div> {
+    let p = *p;
+    let mut list = div()
+        .id("menu")
+        .occlude()
+        .w(px(MENU_WIDTH))
+        .p(px(MENU_PAD))
+        .rounded(px(CONTROL_RADIUS))
+        .bg(p.dialog)
+        .border_1()
+        .border_color(p.card_stroke)
+        .shadow_md()
+        .flex()
+        .flex_col()
+        .font_family(fonts().body);
+    for (i, entry) in items.iter().enumerate() {
+        match entry {
+            MenuEntry::Line => {
+                list = list.child(
+                    div()
+                        .h(px(9.0))
+                        .flex()
+                        .items_center()
+                        .child(div().w_full().h(px(1.0)).bg(p.card_stroke)),
+                );
+            }
+            MenuEntry::Item { glyph, text: label, pick } => {
+                let (pick, close) = (pick.clone(), close.clone());
+                list = list.child(
+                    div()
+                        .id(("menu-item", i))
+                        .h(px(MENU_ROW))
+                        .flex_none()
+                        .px(px(10.0))
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .gap(px(12.0))
+                        .rounded(px(CONTROL_RADIUS - 2.0))
+                        .hover(move |s| s.bg(p.subtle_hover))
+                        .active(move |s| s.bg(p.subtle_pressed))
+                        .on_click(move |_, window, cx| {
+                            close(window, cx);
+                            pick(window, cx);
+                        })
+                        .child(glyph_el(*glyph, 16.0, p.text).w(px(16.0)).flex_none())
+                        .child(text(label.clone(), 14.0, p.text).flex_1().min_w_0().truncate()),
+                );
+            }
+        }
+    }
+    list
+}

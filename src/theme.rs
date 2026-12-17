@@ -113,6 +113,8 @@ pub mod glyph {
     pub const GLOBE: char = '\u{E774}';
     pub const NOTES: char = '\u{E8A5}';
     pub const FOLDER: char = '\u{E8B7}';
+    pub const OPEN: char = '\u{E8A7}';
+    pub const QUIT: char = '\u{E7E8}';
 }
 
 /// Everything the colors depend on; read again every few seconds and compared.

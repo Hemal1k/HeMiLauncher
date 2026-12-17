@@ -3,7 +3,6 @@
 //! for the messages of the icon; the window of the app is shown and hidden from here directly (Win32 calls on its
 //! window handle).
 
-use crate::i18n::tr;
 use crate::reg::wide;
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
@@ -36,7 +35,7 @@ pub static QUITTING: AtomicBool = AtomicBool::new(false);
 static EVENTS: OnceLock<Mutex<Sender<Event>>> = OnceLock::new();
 static TIP: Mutex<String> = Mutex::new(String::new());
 
-fn send(e: Event) {
+pub fn send(e: Event) {
     if let Some(tx) = EVENTS.get() {
         let _ = tx.lock().unwrap().send(e);
     }
@@ -175,51 +174,28 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPA
     }
 }
 
-/// The menu of the icon. Safety: `hwnd` is the window of the icon, on its thread.
+/// Where the menu of the icon was asked for (the cursor, in pixels of the screen); the app shows it (app.rs, a
+/// window in the look of Windows 11 instead of the menu of Win32).
+static MENU: OnceLock<async_channel::Sender<(i32, i32)>> = OnceLock::new();
+
+/// The requests for the menu of the icon (called once, by the app).
+pub fn menu_requests() -> async_channel::Receiver<(i32, i32)> {
+    let (tx, rx) = async_channel::unbounded();
+    let _ = MENU.set(tx);
+    rx
+}
+
+/// The menu of the icon asked for. Safety: `hwnd` is the window of the icon, on its thread.
 unsafe fn menu(hwnd: HWND) {
-    // SAFETY: the menu is made, shown and destroyed here; its texts are NUL-ended and live until AppendMenuW returns.
+    let mut pt = POINT { x: 0, y: 0 };
+    // SAFETY: `pt` lives through the call; `hwnd` is the window of the icon. In front, the launcher may bring its
+    // menu window in front too (Windows lets only the app in front do that).
     unsafe {
-        let m = CreatePopupMenu();
-        let items = [
-            (1usize, tr("Open HeMi Launcher", "Otevřít HeMi Launcher")),
-            (2, tr("Check for updates", "Zkontrolovat aktualizace")),
-        ];
-        for (id, text) in items {
-            let t = wide(text);
-            AppendMenuW(m, MF_STRING, id, t.as_ptr());
-        }
-        AppendMenuW(m, MF_SEPARATOR, 0, null());
-        let q = wide(tr("Quit", "Ukončit"));
-        AppendMenuW(m, MF_STRING, 3, q.as_ptr());
-        SetMenuDefaultItem(m, 1, 0);
-        let mut pt = POINT { x: 0, y: 0 };
         GetCursorPos(&mut pt);
-        // the menu closes when clicked elsewhere only with the window in front
         SetForegroundWindow(hwnd);
-        let cmd = TrackPopupMenu(
-            m,
-            TPM_RETURNCMD | TPM_RIGHTBUTTON,
-            pt.x,
-            pt.y,
-            0,
-            hwnd,
-            null(),
-        );
-        PostMessageW(hwnd, WM_NULL, 0, 0);
-        DestroyMenu(m);
-        match cmd {
-            1 => {
-                show_main();
-                send(Event::Open);
-            }
-            2 => send(Event::Check),
-            3 => {
-                QUITTING.store(true, Ordering::Relaxed);
-                // the window ends the app when it gets this
-                send(Event::Quit);
-            }
-            _ => {}
-        }
+    }
+    if let Some(tx) = MENU.get() {
+        let _ = tx.try_send((pt.x, pt.y));
     }
 }
 

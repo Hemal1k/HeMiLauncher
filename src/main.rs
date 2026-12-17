@@ -10,6 +10,7 @@ mod i18n;
 mod jobs;
 mod log;
 mod look;
+mod menu;
 mod notify;
 mod reg;
 mod settings;

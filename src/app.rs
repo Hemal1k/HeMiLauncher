@@ -79,6 +79,8 @@ pub struct LauncherApp {
     c: Ctx,
     now: Sender<()>,
     events: Receiver<Event>,
+    /// The open menu of the icon in the notification area.
+    tray_menu: Option<WindowHandle<crate::menu::TrayMenu>>,
     page: Page,
     p: Palette,
     source: theme::Source,
@@ -136,6 +138,25 @@ impl LauncherApp {
         };
         let (events_tx, events) = channel();
         tray::start(hwnd, events_tx, &watch::tip(0));
+        // the right click on the icon: the menu at once (not with the next look at the threads)
+        let menus = tray::menu_requests();
+        cx.spawn(async move |this, cx| {
+            while let Ok(at) = menus.recv().await {
+                let Ok(opening) = this.update(cx, |app, cx| {
+                    if let Some(old) = app.tray_menu.take() {
+                        let _ = old.update(cx, |_, window, _| window.remove_window());
+                    }
+                    crate::menu::open(at, app.p, cx)
+                }) else {
+                    break;
+                };
+                let menu = opening.await.ok();
+                if this.update(cx, |app, _| app.tray_menu = menu).is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
         let (now, now_rx) = channel();
         watch::start(c.clone(), now_rx);
         crate::eco::follow_window();
@@ -191,6 +212,7 @@ impl LauncherApp {
             c,
             now,
             events,
+            tray_menu: None,
             page: Page::Apps,
             p,
             source,

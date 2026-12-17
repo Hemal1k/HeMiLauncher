@@ -518,7 +518,7 @@ pub fn dropdown(
             if row.hovered() || on {
                 painter.rect_filled(
                     r,
-                    4,
+                    CONTROL_RADIUS,
                     if row.hovered() {
                         p.subtle_hover
                     } else {

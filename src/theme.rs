@@ -403,7 +403,8 @@ pub fn apply(ctx: &egui::Context, p: &Palette) {
             state.weak_bg_fill = fill;
             state.bg_stroke = Stroke::new(1.0, p.control_stroke);
             state.fg_stroke = Stroke::new(1.0, p.text);
-            state.corner_radius = 4.into();
+            // as round as the rest (the user, 2026-12-17: the look of HeMiDock)
+            state.corner_radius = crate::widgets::CONTROL_RADIUS.into();
             state.expansion = 0.0;
         }
         w.noninteractive.bg_stroke = Stroke::new(1.0, p.card_stroke);

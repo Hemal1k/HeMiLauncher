@@ -802,7 +802,7 @@ impl LauncherApp {
             ui.add_space(4.0);
             egui::Frame::new()
                 .fill(p.bg)
-                .corner_radius(6)
+                .corner_radius(crate::widgets::CONTROL_RADIUS)
                 .inner_margin(Margin::symmetric(10, 8))
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());

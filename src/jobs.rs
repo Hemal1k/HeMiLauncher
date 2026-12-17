@@ -250,8 +250,7 @@ pub fn install(
     installer_result(status?.code(), installed.is_none())
 }
 
-/// The portable version of this PC's architecture (the x64 one when the release has no ARM64 one): the exe itself when the
-/// release has it (a program of one file), else the zip (the releases before the exes, such as HeMiDock 1.x).
+/// The portable version of this PC's architecture (the x64 one when the release has no ARM64 one): the exe itself.
 fn portable_asset(app: &AppInfo, release: &Release) -> String {
     // a browser extension: one zip for every processor
     if app.kind == catalog::Kind::Extension {
@@ -261,21 +260,11 @@ fn portable_asset(app: &AppInfo, release: &Release) -> String {
     if app.plain_exe {
         return format!("{}.exe", app.id);
     }
-    let arm = cfg!(target_arch = "aarch64");
-    for ext in ["exe", "zip"] {
-        let names = if arm {
-            vec![
-                format!("{}-Portable-arm64.{ext}", app.id),
-                format!("{}-Portable.{ext}", app.id),
-            ]
-        } else {
-            vec![format!("{}-Portable.{ext}", app.id)]
-        };
-        if let Some(n) = names.into_iter().find(|n| release.asset(n).is_some()) {
-            return n;
-        }
+    let arm = format!("{}-Portable-arm64.exe", app.id);
+    if cfg!(target_arch = "aarch64") && release.asset(&arm).is_some() {
+        return arm;
     }
-    format!("{}-Portable.zip", app.id)
+    format!("{}-Portable.exe", app.id)
 }
 
 /// The downloaded portable version into the empty folder `into`: the exe copied under the name of the app, a zip unpacked.
@@ -332,16 +321,7 @@ pub fn install_portable(
     drop(lock);
     // cleaning up: the download
     let _ = std::fs::remove_file(&zip);
-    // the exe right inside the zip, or (older zips) in one folder inside it
-    let root = if new.join(app.exe).exists() {
-        Some(new.clone())
-    } else {
-        std::fs::read_dir(&new).ok().and_then(|r| {
-            r.flatten()
-                .map(|e| e.path())
-                .find(|p| p.join(app.exe).exists())
-        })
-    };
+    let root = new.join(app.exe).exists().then(|| new.clone());
     let Some(root) = root.filter(|_| ok) else {
         let _ = std::fs::remove_dir_all(&new);
         return Err(tr(
